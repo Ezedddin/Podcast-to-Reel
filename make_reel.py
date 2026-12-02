@@ -305,7 +305,7 @@ def make(vid, start, end, title="", status=print, avoid_music=True):
             graph += f"[g]subtitles='{sub}'[v]"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph,
                         "-map", "[v]", "-map", "1:a", "-c:v", "libx264",
-                        "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
+                        "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k",
                         "-movflags", "+faststart", "-shortest", str(dst)], check=True)
     info = {"version": VERSION, "video_id": vid, "start_sec": start, "end_sec": end, "title": hook.replace("*", ""),
             "asked_title": title, "text": text,
