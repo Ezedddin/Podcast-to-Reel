@@ -1,0 +1,38 @@
+# secrets: never in git (copy them to the Mac mini yourself, see DEPLOY_MAC_MINI.md)
+.env
+.env.*
+client_secret*.json
+youtube_token.json
+
+# environments, caches, temp
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+tmp*/
+logs/
+backups/
+
+# big or downloaded data (rebuilt on demand)
+source_videos/
+distill_cache*/
+embeddings/
+text_features/
+llm_dataset/
+transcripts/
+heatmaps/
+suggestions/
+clips/
+reels/
+exports/
+llm_local/
+llm_picks/
+llm_output/
+llm_chunks/
+
+# models: the 4B is made from its adapter by deploy/setup_mac_mini.sh (prepare_local_llm.py)
+models/*-mlx/
+models/2B-adapter/
+models/2-2B-adapter/
+models/4b-adapter/
+models/distill_bge-base-en-v1.5.joblib

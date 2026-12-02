@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clip-tester</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --ink: #1c1c1a; --muted: #6b6b66; --line: #e3e3de;
+  --accent: #2f6fde; --accent-soft: #e6eefc; --hit: #1f8a4c; --hit-soft: #e3f4ea; --heat: #f0a34a;
+  --real: #c2410c; --sel: #2f6fde33; --radius: 10px;
+  --m-local: #2f6fde; --m-chatgpt: #8b5cf6; --m-llm: #0e9f8a; --m-ft0: #d9480f; --m-ft1: #c2255c; --m-ft2: #5f3dc4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413; --panel: #1e1e1c; --ink: #ececea; --muted: #9a9a94; --line: #33332f;
+    --accent: #6c9cf0; --accent-soft: #23304a; --hit: #4cc27f; --hit-soft: #1b3326; --heat: #d08a3c;
+    --real: #f08a5d; --sel: #6c9cf044;
+    --m-local: #6c9cf0; --m-chatgpt: #a78bfa; --m-llm: #34c4ae; --m-ft0: #ff8a50; --m-ft1: #f06595; --m-ft2: #9775fa;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { font-size: 20px; margin: 0 0 14px; }
+h2 { font-size: 15px; margin: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+form { display: grid; gap: 12px; }
+form > * { min-width: 0; }
+select { text-overflow: ellipsis; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+input[type=text], select, input[type=number] {
+  font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+#video { flex: 1 1 320px; min-width: 0; }
+#known { flex: 1 1 260px; min-width: 0; max-width: 100%; }
+#top { width: 70px; }
+label.model { display: flex; flex-wrap: wrap; max-width: 100%; gap: 6px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+label.model small { color: var(--muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+button:disabled { opacity: .5; cursor: default; }
+#status { color: var(--muted); min-height: 1.4em; }
+#status.err { color: var(--real); }
+.layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.stage { position: sticky; top: 12px; }
+@media (max-width: 900px) { .stage { position: static; } }
+.screen { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden; }
+.screen.reel { aspect-ratio: 9 / 16; height: min(72vh, 640px); width: auto; margin: 0 auto; }
+.screen .inner { position: absolute; top: 0; height: 100%; left: 50%; transform: translateX(-50%); aspect-ratio: 16 / 9; }
+.screen #player, .screen iframe { width: 100%; height: 100%; border: 0; display: block; }
+.screen .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; text-align: center; padding: 20px; }
+.now { margin-top: 10px; }
+.now .t { font-weight: 600; }
+.now .meta { color: var(--muted); font-size: 13px; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; margin: 8px 0; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--accent); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.controls .sp { flex: 1; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.tabs button.on { background: var(--accent-soft); border-color: var(--accent); }
+.timeline { margin: 4px 0 12px; }
+.tl { position: relative; height: 26px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tl svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tl .blk { position: absolute; top: 3px; bottom: 3px; min-width: 3px; border-radius: 3px; cursor: pointer; opacity: .85; }
+.tl .blk.cur { outline: 2px solid var(--ink); opacity: 1; }
+.tl.real .blk { background: var(--real); cursor: default; top: 8px; bottom: 8px; }
+.tlrow { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.summary { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.cards { display: grid; gap: 8px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; background: var(--panel); }
+.card:hover { border-color: var(--accent); }
+.card.cur { border-color: var(--accent); box-shadow: 0 0 0 3px var(--sel); }
+.card .top { display: flex; gap: 8px; align-items: baseline; }
+.card .rk { font-weight: 700; color: var(--muted); min-width: 1.6em; }
+.card .ttl { font-weight: 600; flex: 1; overflow-wrap: anywhere; }
+.card .tm { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.card .why { font-size: 13px; margin-top: 4px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip { font-size: 12px; padding: 1px 7px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); color: var(--muted); }
+.chip.hit { background: var(--hit-soft); color: var(--hit); border-color: transparent; font-weight: 600; }
+details { margin-top: 6px; font-size: 13px; color: var(--muted); }
+details summary { cursor: pointer; }
+.errbox { color: var(--real); font-size: 13px; margin: 6px 0; }
+.real-list { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.real-list a { color: var(--real); }
+.hidden { display: none !important; }
+.card .acts { display: flex; gap: 6px; margin-top: 8px; }
+.card .acts button { font-size: 13px; padding: 4px 10px; }
+#reelBox { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+#reelBox video { display: block; height: min(70vh, 640px); aspect-ratio: 9 / 16; max-width: 100%; margin: 8px auto; background: #000; border-radius: var(--radius); }
+#reelBox .meta { color: var(--muted); font-size: 13px; }
+#reelBox .err { color: var(--real); font-size: 13px; }
+#postBox, #planBox { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+#postBox label, #planBox label { display: block; font-size: 13px; color: var(--muted); margin: 8px 0 3px; }
+#postBox input[type=text], #postBox textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; }
+#postBox .btns, #planBox .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+#planList label { display: flex; gap: 8px; align-items: center; color: inherit; margin: 4px 0; }
+#planList small { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clip-tester</h1>
+
+  <form id="f" class="panel">
+    <div class="row">
+      <input id="video" type="text" placeholder="YouTube-link of video-ID" autocomplete="off">
+      <select id="known"><option value="">… of kies een bekende aflevering</option></select>
+    </div>
+    <div class="row">
+      <label class="model"><input type="checkbox" name="m" value="local" checked><span class="dot" style="background:var(--m-local)"></span>Eigen ranker <small>route A, lokaal, gratis</small></label>
+      <label class="model"><input type="checkbox" name="m" value="chatgpt"><span class="dot" style="background:var(--m-chatgpt)"></span>ChatGPT <small id="gptnote">gratis uit cache, anders API-tegoed</small></label>
+      <span id="ftModels" class="row" style="display:contents"></span>
+      <label class="row" style="gap:6px">Top <input id="top" type="number" min="1" max="30" value="10"></label>
+      <button class="primary" id="go" type="submit">Kies momenten</button>
+      <button type="button" id="clearQueue" title="Stopt alles wat loopt of wacht: momenten kiezen, reels, posten">Wachtrij leegmaken</button>
+    </div>
+    <div id="status"></div>
+  </form>
+
+  <div class="layout hidden" id="out">
+    <section class="stage panel">
+      <div class="screen" id="screen">
+        <div class="inner"><div id="player"></div></div>
+        <div class="empty" id="empty">Klik op een moment om het te bekijken</div>
+      </div>
+      <div class="now">
+        <div class="t" id="nowTitle">—</div>
+        <div class="meta" id="nowMeta"></div>
+        <div class="bar"><div id="prog"></div></div>
+        <div class="controls">
+          <button type="button" id="prev">◀ Vorige</button>
+          <button type="button" id="replay">↺ Opnieuw</button>
+          <button type="button" id="next">Volgende ▶</button>
+          <span class="sp"></span>
+          <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="auto" checked>Daarna automatisch door</label>
+          <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="reel">Reel-weergave 9:16</label>
+        </div>
+        <div class="meta" id="secs" style="margin-top:6px"></div>
+      </div>
+      <div id="reelBox" class="hidden">
+        <h2 id="reelTitle">Reel</h2>
+        <div class="meta" id="reelStatus"></div>
+        <video id="reelVideo" controls playsinline class="hidden"></video>
+        <div class="meta" id="reelLinks"></div>
+        <div id="postBox" class="hidden">
+          <h2>Posten</h2>
+          <div class="meta" id="ytState"></div>
+          <label for="pYtTitle">YouTube-titel</label><input type="text" id="pYtTitle" maxlength="100">
+          <label for="pYtDesc">YouTube-beschrijving</label><textarea id="pYtDesc" rows="4"></textarea>
+          <label for="pYtTags">YouTube-tags (met komma's)</label><input type="text" id="pYtTags">
+          <label for="pTt">TikTok-tekst</label><textarea id="pTt" rows="3"></textarea>
+          <label for="pIg">Instagram-tekst</label><textarea id="pIg" rows="5"></textarea>
+          <div class="btns">
+            <button type="button" id="pRewrite">Teksten opnieuw schrijven</button>
+            <button type="button" id="pSave">Teksten opslaan</button>
+          </div>
+          <div class="btns">
+            <button type="button" class="primary" id="pYtNow">Nu op YouTube zetten</button>
+            <span>of op</span><input type="datetime-local" id="pAt"><button type="button" id="pYtPlan">Inplannen op YouTube</button>
+          </div>
+          <div class="btns"><button type="button" id="pExport">Exporteer voor TikTok en Reels</button></div>
+          <div class="meta" id="postStatus"></div>
+        </div>
+      </div>
+      <details id="planBox">
+        <summary>Een hele dag inplannen op YouTube</summary>
+        <div class="meta">Vink reels aan; ze worden in deze volgorde over de tijdstippen verdeeld. YouTube zet ze zelf online, je computer mag uit.</div>
+        <div id="planList"></div>
+        <label for="planDay">Dag</label><input type="date" id="planDay">
+        <label for="planSlots">Tijdstippen</label><input type="text" id="planSlots" value="09:00, 12:00, 15:00, 18:00, 21:00">
+        <div class="btns"><button type="button" class="primary" id="planGo">Dag inplannen</button></div>
+        <div class="meta" id="planStatus"></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" id="tabs"></div>
+      <div class="timeline" id="timeline"></div>
+      <div class="summary" id="summary"></div>
+      <div id="errs"></div>
+      <div class="cards" id="cards"></div>
+      <div class="real-list" id="realList"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const NAMES = { local: "Eigen ranker", chatgpt: "ChatGPT", llm: "Geüpload LLM-antwoord", transcript: "Transcript", cancel: "Wachtrij" };
+const FT = [];  // fine-tuned models (from /api/models)
+const COLOR = m => getComputedStyle(document.documentElement).getPropertyValue(
+  "--m-" + (m.startsWith("ft:") ? "ft" + Math.max(0, FT.indexOf(m.slice(3))) % 3 : m)).trim();
+const prettyFt = n => n.replace(/^qwen/i, "Qwen").replace(/-(\d+(\.\d+)?)b$/i, (_, x) => "-" + x + "B");
+let job = null, tab = null, cur = null, player = null, ready = false, timer = null, loadedAt = 0;
+
+const fmt = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// known episodes
+fetch("/api/episodes").then(r => r.json()).then(list => {
+  list.sort((a, b) => (b.has_real - a.has_real) || a.title.localeCompare(b.title));
+  for (const e of list) {
+    const o = document.createElement("option"); o.value = e.video_id;
+    o.textContent = `${e.has_real ? "★ " : ""}${e.title} — ${e.channel}${e.chatgpt_cached ? "" : " (ChatGPT niet in cache)"}` +
+      (e.ft_cached && e.ft_cached.length ? " · testaflevering" : "");
+    $("#known").append(o);
+  }
+});
+$("#known").onchange = e => { if (e.target.value) $("#video").value = e.target.value; };
+
+// fine-tuned LLMs (route B), run locally with MLX or answered in Colab for the test episodes
+fetch("/api/models").then(r => r.json()).then(list => {
+  for (const m of list) {
+    FT.push(m.name); NAMES["ft:" + m.name] = prettyFt(m.name) + " (fine-tuned)";
+    const l = document.createElement("label"); l.className = "model";
+    l.innerHTML = `<input type="checkbox" name="m" value="ft:${esc(m.name)}"><span class="dot" style="background:${COLOR("ft:" + m.name)}"></span>
+      ${esc(prettyFt(m.name))} <small>${m.ready ? "fine-tuned, lokaal op de Mac" : `fine-tuned, alleen ${m.episodes.length} testafleveringen`}</small>`;
+    $("#ftModels").append(l);
+  }
+});
+
+// reels: cut the moment into a vertical 1080x1920 video with captions (make_reel.py)
+async function makeReel(res, r, btn) {
+  btn.disabled = true;
+  $("#reelBox").classList.remove("hidden"); $("#reelVideo").classList.add("hidden"); $("#reelLinks").innerHTML = "";
+  $("#postBox").classList.add("hidden");
+  $("#reelTitle").textContent = `Reel: ${r.title || r.start}`;
+  $("#reelStatus").className = "meta"; $("#reelStatus").textContent = "starten…";
+  $("#reelBox").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const resp = await fetch("/api/reel", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ video_id: res.video_id, start_sec: r.start_sec, end_sec: r.end_sec, title: r.hook || r.title }) });
+  const d = await resp.json();
+  if (!resp.ok) { btn.disabled = false; $("#reelStatus").className = "err"; return $("#reelStatus").textContent = d.error; }
+  const t0 = Date.now();
+  const tick = async () => {
+    const j = await (await fetch("/api/job/" + d.job)).json();
+    const sec = Math.round((Date.now() - t0) / 1000);
+    if (j.state !== "done") { $("#reelStatus").textContent = `${j.status} … ${sec}s`; return setTimeout(tick, 1000); }
+    btn.disabled = false;
+    if (!j.reel) { $("#reelStatus").className = "err"; return $("#reelStatus").textContent = "Mislukt: " + (j.errors.reel || j.errors.cancel || "onbekende fout"); }
+    if (player && player.pauseVideo) player.pauseVideo();
+    $("#reelStatus").textContent = `Klaar in ${sec}s · ${Math.round(r.duration_sec)} seconden · 1080×1920`;
+    const v = $("#reelVideo"); v.src = j.reel.url + "?t=" + Date.now(); v.classList.remove("hidden"); v.play().catch(() => {});
+    $("#reelLinks").innerHTML = `<a href="${j.reel.url}" download>Download ${esc(j.reel.file)}</a> · opgeslagen in de map reels/`;
+    const fx = [j.reel.camera_cuts != null ? `${j.reel.camera_cuts} camerawissels` : "", j.reel.punch_words ? `${j.reel.punch_words} punch zooms` : "",
+      j.reel.broll && j.reel.broll.length ? `b-roll: ${j.reel.broll.map(b => b.query).join(", ")}` : ""].filter(Boolean).join(" · ");
+    if (fx || (j.reel.notes || []).length) $("#reelLinks").innerHTML += `<br>${esc(fx)}${(j.reel.notes || []).length ? " · " + esc(j.reel.notes.join("; ")) : ""}`;
+    showPost(j.reel.file);
+  };
+  tick();
+}
+
+// posting: texts per platform, YouTube upload / schedule, export for TikTok and Reels (uploader.py)
+let postFile = null;
+async function postJob(kind, body, out, done) {
+  out.className = "meta"; out.textContent = "starten…";
+  const r = await fetch("/api/post/" + kind, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) { out.className = "err"; out.textContent = d.error; return; }
+  const tick = async () => {
+    const j = await (await fetch("/api/job/" + d.job)).json();
+    if (j.state !== "done") { out.textContent = j.status + " …"; return setTimeout(tick, 1000); }
+    if (j.errors.post || j.errors.cancel) { out.className = "err"; out.textContent = "Mislukt: " + (j.errors.post || j.errors.cancel); return; }
+    out.textContent = ""; done(j.result);
+  };
+  tick();
+}
+function fillTexts(t) {
+  $("#pYtTitle").value = t.youtube_title; $("#pYtDesc").value = t.youtube_description;
+  $("#pYtTags").value = (t.youtube_tags || []).join(", "); $("#pTt").value = t.tiktok_caption; $("#pIg").value = t.instagram_caption;
+}
+const readTexts = () => ({ youtube_title: $("#pYtTitle").value, youtube_description: $("#pYtDesc").value,
+  youtube_tags: $("#pYtTags").value.split(",").map(x => x.trim()).filter(Boolean),
+  tiktok_caption: $("#pTt").value, instagram_caption: $("#pIg").value });
+async function saveTexts() {
+  await fetch("/api/post/save", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ file: postFile, texts: readTexts() }) });
+}
+async function showPost(file) {
+  postFile = file; $("#postBox").classList.remove("hidden");
+  const yt = await (await fetch("/api/youtube")).json();
+  $("#ytState").innerHTML = yt.client_secret ? (yt.logged_in ? "YouTube gekoppeld." :
+    "YouTube: bij de eerste upload opent een browservenster om in te loggen.") :
+    "YouTube nog niet gekoppeld: zet <code>client_secret.json</code> in de projectmap (zie YOUTUBE_SETUP.md).";
+  postJob("texts", { file }, $("#postStatus"), fillTexts);
+}
+$("#pRewrite").onclick = () => postJob("texts", { file: postFile, refresh: true }, $("#postStatus"), fillTexts);
+$("#pSave").onclick = async () => { await saveTexts(); $("#postStatus").textContent = "Opgeslagen."; };
+const ytDone = r => { $("#postStatus").innerHTML = (r.publish_at ? `Ingepland voor ${esc(r.publish_at)} (staat tot dan op privé): ` :
+  "Staat op YouTube: ") + `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url)}</a>`; loadPlan(); };
+$("#pYtNow").onclick = async () => {
+  if (!confirm("Deze reel nu openbaar op je YouTube-kanaal zetten?")) return;
+  await saveTexts(); postJob("youtube", { file: postFile }, $("#postStatus"), ytDone);
+};
+$("#pYtPlan").onclick = async () => {
+  const at = $("#pAt").value; if (!at) { $("#postStatus").className = "err"; return $("#postStatus").textContent = "Kies eerst een datum en tijd."; }
+  if (!confirm(`Deze reel inplannen op YouTube voor ${at.replace("T", " ")}?`)) return;
+  await saveTexts(); postJob("youtube", { file: postFile, at: at.replace("T", " ") }, $("#postStatus"), ytDone);
+};
+$("#pExport").onclick = async () => { await saveTexts(); postJob("export", { file: postFile }, $("#postStatus"),
+  r => $("#postStatus").textContent = `Klaar voor TikTok en Reels in de map ${r.folder}/ (${r.files.join(", ")})`); };
+
+async function loadPlan() {
+  const list = await (await fetch("/api/reels")).json();
+  $("#planList").innerHTML = list.length ? list.map(r => `<label><input type="checkbox" value="${esc(r.file)}">
+    ${esc(r.title || r.file)} <small>${r.youtube.length ? "· al op YouTube" : ""}${r.exported ? " · geëxporteerd" : ""}</small></label>`).join("")
+    : '<div class="meta">Nog geen reels gemaakt.</div>';
+}
+$("#planBox").ontoggle = () => { if ($("#planBox").open) { loadPlan();
+  if (!$("#planDay").value) { const d = new Date(Date.now() + 864e5); $("#planDay").value = d.toISOString().slice(0, 10); } } };
+$("#planGo").onclick = () => {
+  const files = [...$("#planList").querySelectorAll("input:checked")].map(x => x.value);
+  const slots = $("#planSlots").value.split(",").map(x => x.trim()).filter(Boolean);
+  if (!files.length) { $("#planStatus").className = "err"; return $("#planStatus").textContent = "Vink minstens één reel aan."; }
+  if (!confirm(`${files.length} reel(s) inplannen op YouTube op ${$("#planDay").value} om ${slots.slice(0, files.length).join(", ")}?`)) return;
+  postJob("plan", { files, day: $("#planDay").value, slots }, $("#planStatus"), res => {
+    $("#planStatus").innerHTML = res.map(r => `${esc(r.publish_at)}: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.file)}</a>`).join("<br>");
+    loadPlan(); });
+};
+
+// clear the queue: cancel everything that is running or waiting
+async function refreshQueue() {
+  try { const q = await (await fetch("/api/queue")).json();
+    $("#clearQueue").textContent = q.running ? `Wachtrij leegmaken (${q.running})` : "Wachtrij leegmaken";
+    $("#clearQueue").disabled = !q.running; } catch (e) {}
+}
+setInterval(refreshQueue, 2000); refreshQueue();
+$("#clearQueue").onclick = async () => {
+  if (!confirm("Alles in de wachtrij stoppen? Een stap die nu bezig is (bijv. Whisper) maakt nog af en stopt dan.")) return;
+  const d = await (await fetch("/api/cancel", { method: "POST" })).json();
+  setStatus(`${d.cancelled} taak/taken geannuleerd`); $("#go").disabled = false; refreshQueue();
+};
+
+function setStatus(t, err) { $("#status").textContent = t; $("#status").className = err ? "err" : ""; }
+
+$("#f").onsubmit = async e => {
+  e.preventDefault();
+  const modes = [...document.querySelectorAll("input[name=m]:checked")].map(x => x.value);
+  const video = $("#video").value.trim();
+  if (!video) return setStatus("Vul een YouTube-link of ID in", true);
+  if (!modes.length) return setStatus("Kies minstens één model", true);
+  $("#go").disabled = true; setStatus("Starten…");
+  const r = await fetch("/api/pick", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ video, modes, top: +$("#top").value || 10 }) });
+  const d = await r.json();
+  if (!r.ok) { $("#go").disabled = false; return setStatus(d.error, true); }
+  poll(d.job, Date.now());
+};
+
+async function poll(id, t0) {
+  const d = await (await fetch("/api/job/" + id)).json();
+  const sec = Math.round((Date.now() - t0) / 1000);
+  if (d.state !== "done") { setStatus(`${d.status} … ${sec}s`); return setTimeout(() => poll(id, t0), 1000); }
+  $("#go").disabled = false;
+  const n = Object.keys(d.results).length;
+  setStatus(n ? `Klaar in ${sec}s` : "Mislukt", !n);
+  job = d; tab = d.modes.find(m => d.results[m]) || d.modes[0]; cur = null;
+  $("#out").classList.remove("hidden");
+  render();
+  const first = job.results[tab]?.rows[0]; if (first) play(tab, 0);
+}
+
+function render() {
+  $("#tabs").innerHTML = job.modes.map(m => `<button type="button" class="${m === tab ? "on" : ""}" data-m="${esc(m)}">
+    <span class="dot" style="background:${COLOR(m)}"></span> ${esc(NAMES[m] || m)}</button>`).join("");
+  $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.m; render(); });
+  $("#errs").innerHTML = Object.entries(job.errors).map(([m, e]) => `<div class="errbox">${NAMES[m]}: ${esc(e)}</div>`).join("");
+  renderTimeline();
+  const res = job.results[tab];
+  if (!res) { $("#cards").innerHTML = ""; $("#summary").textContent = ""; $("#realList").innerHTML = ""; return; }
+  const hits = res.rows.filter(r => r.hits_real).length;
+  $("#summary").innerHTML = `${esc(res.model)} · heatmap ${res.heatmap ? "gebruikt" : "niet beschikbaar"}` +
+    (res.cached === false ? " · nieuwe API-call" : res.cached ? " · uit cache" : "") +
+    (res.real.length ? ` · <b style="color:var(--hit)">${hits} van ${res.rows.length}</b> raken een echte clip (${res.real.length} bekend)` : "");
+  $("#cards").innerHTML = res.rows.map((r, i) => {
+    const scores = ["emotional", "story", "informative", "hook", "standalone", "overall"].filter(c => r[c] !== "" && r[c] != null)
+      .map(c => `<span class="chip">${c} ${r[c]}</span>`).join("");
+    return `<div class="card ${cur && cur.m === tab && cur.i === i ? "cur" : ""}" data-i="${i}">
+      <div class="top"><span class="rk">${r.rank}</span><span class="ttl">${esc(r.title)}</span>
+        <span class="tm">${r.start} – ${r.end} · ${Math.round(r.duration_sec)}s</span></div>
+      ${r.why ? `<div class="why">${esc(r.why)}</div>` : ""}
+      <div class="chips">${r.hits_real ? '<span class="chip hit">✓ echte clip</span>' : ""}
+        <span class="chip">score ${(+r.score).toFixed(2)}</span>
+        ${r.most_replayed != null ? `<span class="chip">most replayed ${r.most_replayed}</span>` : ""}
+        ${r.own_model !== "" && r.own_model != null ? `<span class="chip">eigen ranker ${(+r.own_model).toFixed(2)}</span>` : ""}${scores}</div>
+      <details><summary>Tekst</summary>${esc(r.text)}</details>
+      <div class="acts"><button type="button" class="mkreel" data-i="${i}">🎬 Maak reel</button></div></div>`;
+  }).join("");
+  $("#cards").querySelectorAll(".card").forEach(c => c.onclick = e => { if (e.target.closest("details, .acts")) return; play(tab, +c.dataset.i); });
+  $("#cards").querySelectorAll(".mkreel").forEach(b => b.onclick = () => makeReel(res, res.rows[+b.dataset.i], b));
+  $("#realList").innerHTML = res.real.length ? "Echte clips van kanalen: " + res.real.sort((a, b) => a.start_sec - b.start_sec)
+    .map(x => `<a href="https://www.youtube.com/shorts/${esc(x.short_id)}" target="_blank" rel="noopener" title="${esc(x.title)}">${fmt(x.start_sec)}</a>`).join(", ") : "";
+}
+
+function renderTimeline() {
+  const any = Object.values(job.results)[0]; if (!any) { $("#timeline").innerHTML = ""; return; }
+  const dur = any.duration_sec || 1, pct = s => (100 * s / dur).toFixed(3) + "%";
+  let heat = "";
+  if (any.heat && any.heat.length) {
+    const pts = any.heat.map(h => `${(100 * (h.start_time + h.end_time) / 2 / dur).toFixed(2)},${(100 - 100 * h.value).toFixed(1)}`).join(" ");
+    heat = `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--heat)" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity=".7"/></svg>`;
+  }
+  let html = "";
+  for (const m of job.modes) {
+    const res = job.results[m]; if (!res) continue;
+    html += `<div class="tlrow"><span>${NAMES[m]}</span><div class="tl">${heat}${res.rows.map((r, i) =>
+      `<div class="blk ${cur && cur.m === m && cur.i === i ? "cur" : ""}" data-m="${m}" data-i="${i}" title="${r.rank}. ${esc(r.title)} (${r.start})"
+        style="left:${pct(r.start_sec)};width:${pct(r.end_sec - r.start_sec)};background:${COLOR(m)}"></div>`).join("")}</div></div>`;
+  }
+  if (any.real.length) html += `<div class="tlrow"><span>Echte clips</span><div class="tl real">${any.real.map(x =>
+    `<div class="blk" title="${esc(x.title)}" style="left:${pct(x.start_sec)};width:${pct(x.end_sec - x.start_sec)}"></div>`).join("")}</div></div>`;
+  html += `<div class="tlrow"><span></span><div style="display:flex;justify-content:space-between"><span>0:00</span>
+    ${any.heat && any.heat.length ? '<span style="color:var(--heat)">— most replayed</span>' : ""}<span>${fmt(dur)}</span></div></div>`;
+  $("#timeline").innerHTML = html;
+  $("#timeline").querySelectorAll(".blk[data-m]").forEach(b => b.onclick = () => { tab = b.dataset.m; play(tab, +b.dataset.i); });
+}
+
+// player
+function initPlayer() {
+  if (player) return;
+  player = new YT.Player("player", { width: "100%", height: "100%",
+    playerVars: { rel: 0, modestbranding: 1, playsinline: 1 },
+    events: { onReady: () => { ready = true; if (cur) load(); },
+              onStateChange: e => { if (e.data === YT.PlayerState.ENDED) segmentEnded(); },
+              onError: e => setStatus(`YouTube-fout ${e.data}: deze video mag misschien niet ingesloten worden. Open hem via de link.`, true) } });
+}
+window.onYouTubeIframeAPIReady = initPlayer;
+if (window.YT && YT.Player) initPlayer();
+
+// YouTube also fires ENDED right after loading the next segment: only advance once the
+// current moment has really played to its end
+function segmentEnded() {
+  if (!cur || Date.now() - loadedAt < 1500) return;
+  const r = job.results[cur.m].rows[cur.i];
+  if (player.getCurrentTime() < r.end_sec - 1.5) return;
+  if ($("#auto").checked) step(1);
+}
+
+function play(m, i) { cur = { m, i }; $("#empty").classList.add("hidden"); render(); load(); }
+
+function load() {
+  const res = job.results[cur.m], r = res.rows[cur.i];
+  $("#nowTitle").textContent = `${NAMES[cur.m]} #${r.rank}: ${r.title}`;
+  $("#nowMeta").innerHTML = `${r.start} → ${r.end} · ${Math.round(r.duration_sec)} seconden · <a href="${r.url}" target="_blank" rel="noopener">open op YouTube</a>` +
+    (r.hits_real ? ' · <b style="color:var(--hit)">✓ echte clip</b>' : "");
+  if (!ready) return;
+  loadedAt = Date.now();
+  player.loadVideoById({ videoId: res.video_id, startSeconds: r.start_sec, endSeconds: r.end_sec });
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (!player.getCurrentTime) return;
+    const t = player.getCurrentTime(), done = Math.max(0, Math.min(t - r.start_sec, r.duration_sec));
+    $("#prog").style.width = (100 * done / r.duration_sec) + "%";
+    $("#secs").textContent = `${done.toFixed(0)} / ${Math.round(r.duration_sec)} s  ·  aflevering ${fmt(t)}`;
+  }, 250);
+  document.querySelector(".card.cur")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function step(d) {
+  if (!cur) return; const n = job.results[cur.m].rows.length, i = cur.i + d;
+  if (i >= 0 && i < n) play(cur.m, i);
+}
+$("#prev").onclick = () => step(-1);
+$("#next").onclick = () => step(1);
+$("#replay").onclick = () => cur && load();
+$("#reel").onchange = e => $("#screen").classList.toggle("reel", e.target.checked);
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea")) return;
+  if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1);
+});
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
