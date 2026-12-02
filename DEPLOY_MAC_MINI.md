@@ -1,82 +1,83 @@
-# De webapp op de Mac mini zetten
+# Mac mini: stap voor stap
 
-De webapp draait dan altijd op de Mac mini. Je opent hem vanaf je laptop of telefoon in
-hetzelfde wifi-netwerk via `http://<naam-van-je-mac-mini>.local:8000`, beveiligd met een wachtwoord.
+Na deze stappen draait de webapp altijd op de Mac mini, ook na een herstart. Je opent hem
+vanaf je laptop of telefoon (zelfde wifi) via `http://<naam-mac-mini>.local:8000`.
 
-Nodig: een Mac mini met Apple Silicon (M1 of nieuwer, 16 GB is genoeg), Homebrew
-(https://brew.sh) en ~15 GB vrije ruimte (tijdelijk, tijdens het maken van het 4B-model).
+Doe alles in **Terminal op de Mac mini**, tenzij er "op je laptop" staat.
 
-## 1. Mac mini voorbereiden (eenmalig)
-Op de Mac mini, in **System Settings**:
-1. **General → Sharing → Remote Login**: aan. Dan kun je vanaf je laptop bestanden sturen.
-   Onder het (i)-icoon zie je het adres, bijv. `ssh jouwnaam@Mac-mini.local`.
-2. **Energy** (of **Battery/Energy Saver**): **Prevent automatic sleeping when the display is off**
-   aan, en **Start up automatically after a power failure** aan.
-3. **Users & Groups → Automatically log in as**: je account. De webapp start bij het inloggen,
-   dus na een stroomstoring komt hij zo vanzelf terug.
+---
 
-## 2. Project ophalen van GitHub (op de Mac mini)
-In Terminal op de Mac mini:
+## Stap 1: Ga naar de projectmap
+Heb je gecloned met `gh repo clone Ezedddin/Podcast-to-Reel`, dan heet de map `Podcast-to-Reel`:
 ```bash
-git clone https://github.com/Ezedddin/Podcast-to-Reel.git ~/pc_to_reel
+cd ~/Podcast-to-Reel
 ```
-De repo is privé: Git vraagt dan om je GitHub-gebruikersnaam en een **personal access token**
-als wachtwoord (GitHub → **Settings → Developer settings → Personal access tokens**).
-Of installeer GitHub Desktop of `gh` (`brew install gh`, dan `gh auth login`).
+Controle: `ls` laat o.a. `webapp.py` en de map `deploy` zien.
 
-**Geheime bestanden staan niet op GitHub** (met opzet). Kopieer ze vanaf je laptop, uit de projectmap:
+## Stap 2: Zet de geheime bestanden erin
+Deze drie staan bewust niet op GitHub. Ze staan op je laptop, in de projectmap:
+`.env`, `client_secret.json`, `youtube_token.json`.
+
+**Op je laptop**, in Terminal (vervang `jouwnaam` en `Mac-mini` door de echte namen):
 ```bash
-scp .env client_secret.json youtube_token.json jouwnaam@Mac-mini.local:~/pc_to_reel/
+cd ~/Documents/oefen-projecten/pc_to_reel
+scp .env client_secret.json youtube_token.json jouwnaam@Mac-mini.local:~/Podcast-to-Reel/
 ```
-(Of zet ze via AirDrop in `~/pc_to_reel` op de Mac mini.)
+- De naam vind je op de Mac mini onder **System Settings → General → Sharing**: zet daar
+  **Remote Login** aan; onder het (i)-icoon staat `ssh jouwnaam@Mac-mini.local`.
+- Liever AirDrop? `.env` is verborgen in Finder: druk op **Cmd + Shift + .** om hem te zien.
 
-Het 4B-model (2,2 GB) is te groot voor GitHub. Daarom staat alleen de adapter (85 MB) in de repo;
-`setup_mac_mini.sh` maakt daar het model van. Daarvoor downloadt het eenmalig het basismodel
-(~9 GB) en ruimt het daarna weer op.
+Controle op de Mac mini: `ls -a` laat `.env`, `client_secret.json` en `youtube_token.json` zien.
 
-Liever direct kopiëren zonder GitHub? Dat kan ook: `bash deploy/sync_to_mini.sh jouwnaam@Mac-mini.local`
-vanaf je laptop (stuurt ook het kant-en-klare model en de geheime bestanden mee).
-
-## 3. Wachtwoord instellen
-Op de Mac mini, open `~/pc_to_reel/.env` en zet er een regel bij:
-```
-APP_PASSWORD=kies-een-lang-wachtwoord
-```
-Zonder wachtwoord weigert de webapp te starten op het netwerk: anders kan iedereen op je wifi
-posten op je YouTube-kanaal.
-
-## 4. Installeren en starten (op de Mac mini, in Terminal)
+## Stap 3: Kies een wachtwoord voor de webapp
 ```bash
-cd ~/pc_to_reel
+echo "APP_PASSWORD=kies-hier-een-lang-wachtwoord" >> .env
+```
+Dit wachtwoord vraagt de browser straks. Zonder wachtwoord start de webapp niet op het netwerk.
+
+## Stap 4: Installeren (eenmalig, ~20-30 minuten)
+```bash
 bash deploy/setup_mac_mini.sh
+```
+Dit installeert Python en ffmpeg (via Homebrew), de Python-pakketten, Whisper, en maakt het
+4B-model uit de adapter (downloadt tijdelijk ~9 GB, ruimt het daarna op).
+- Staat er "Homebrew ontbreekt"? Installeer het via https://brew.sh en doe stap 4 opnieuw.
+- Aan het eind staat een controlelijst: alles moet `ok` zijn.
+
+## Stap 5: Starten (en automatisch starten bij opstarten)
+```bash
 bash deploy/install_service.sh
 ```
-`setup_mac_mini.sh` installeert Python 3.14, ffmpeg en alle pakketten, downloadt Whisper en
-MiniLM en maakt het 4B-model. Dat duurt eenmalig ~20-30 minuten. `install_service.sh` start de webapp op de achtergrond
-en laat hem bij elke opstart vanzelf starten. Aan het eind staat het adres, bijv.
-`http://Mac-mini.local:8000`.
+Het adres staat onderaan, bijv. `http://Mac-mini.local:8000`. Open dat op je laptop of
+telefoon. Gebruikersnaam: maakt niet uit. Wachtwoord: je `APP_PASSWORD`.
 
-Inloggen in de browser: de gebruikersnaam mag alles zijn, het wachtwoord is je `APP_PASSWORD`.
+## Stap 6: Mac mini aan laten staan
+In **System Settings** op de Mac mini:
+- **Energy**: **Prevent automatic sleeping when the display is off** aan,
+  **Start up automatically after a power failure** aan.
+- **Users & Groups → Automatically log in as**: je account (de webapp start bij het inloggen).
 
-## Updates
-Na een wijziging (op je laptop gepusht naar GitHub), op de Mac mini:
-```bash
-cd ~/pc_to_reel && git pull && bash deploy/install_service.sh
-```
-Is `requirements.txt` veranderd, draai dan eerst nog `bash deploy/setup_mac_mini.sh`.
+---
 
-## YouTube op de Mac mini
-- `youtube_token.json` gaat mee met de kopie, dus je bent op de Mac mini al ingelogd.
-- Staat je Google-app op **Testing**, dan verloopt dat token na 7 dagen. Het inlogvenster opent
-  dan **op het scherm van de Mac mini**, niet op je laptop. Twee oplossingen:
-  - log één keer per week in via het scherm van de Mac mini (of via Screen Sharing), of
-  - zet in Google Cloud **Google Auth Platform → Audience → Publish app** (status
-    **In production**). Je krijgt nog steeds de melding "Google hasn't verified this app", maar
-    het token verloopt niet meer na 7 dagen. Voor alleen je eigen account is dat prima.
-- Inplannen blijft werken als de Mac mini uit staat: YouTube publiceert zelf.
+## Later
+| Wat | Commando (op de Mac mini, in de projectmap) |
+|---|---|
+| Update ophalen na een push | `git pull && bash deploy/install_service.sh` |
+| Logboek bekijken | `tail -f logs/webapp.log` |
+| Stoppen | `bash deploy/install_service.sh stop` |
+| Weer starten | `bash deploy/install_service.sh` |
 
-## Handig
-- Stoppen: `bash deploy/install_service.sh stop`
-- Logboek bekijken: `tail -f ~/pc_to_reel/logs/webapp.log`
-- Alleen bereikbaar in je eigen netwerk. Wil je er ook buiten de deur bij, gebruik dan bijv.
-  Tailscale (gratis), en zet de poort **niet** open in je router.
+Is `requirements.txt` veranderd na een `git pull`, doe dan eerst `bash deploy/setup_mac_mini.sh`.
+
+## YouTube
+- Door `youtube_token.json` ben je op de Mac mini al ingelogd.
+- Staat je Google-app op **Testing**, dan verloopt die login na 7 dagen en opent het
+  inlogvenster op het scherm van de Mac mini. Voorkom dat via Google Cloud:
+  **Google Auth Platform → Audience → Publish app** (status **In production**).
+- Ingeplande video's gaan ook online als de Mac mini uit staat: YouTube publiceert zelf.
+
+## Werkt iets niet?
+- **Pagina laadt niet**: draait de service? `tail logs/webapp.log`. Zelfde wifi?
+- **"Zet APP_PASSWORD in .env"**: stap 3 overgeslagen.
+- **Geen b-roll**: `COVERR_API_KEY` staat niet in `.env` (stap 2).
+- Plak de foutmelding in de chat, dan kijk ik mee.
