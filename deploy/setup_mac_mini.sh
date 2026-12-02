@@ -27,7 +27,8 @@ PY="$(brew --prefix python@3.14)/bin/python3.14"
 echo "== Modellen van Hugging Face downloaden (eenmalig)"
 HF_HUB_OFFLINE=0 .venv/bin/python - <<'EOF'
 from huggingface_hub import snapshot_download
-for repo in ("mlx-community/whisper-small.en-mlx", "sentence-transformers/all-MiniLM-L6-v2"):
+for repo in ("mlx-community/whisper-small.en-mlx", "sentence-transformers/all-MiniLM-L6-v2",
+             "laion/clap-htsat-unfused"):
     snapshot_download(repo)
     print("ok", repo)
 EOF

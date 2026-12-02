@@ -375,7 +375,8 @@ function render() {
   const hits = res.rows.filter(r => r.hits_real).length;
   $("#summary").innerHTML = `${esc(res.model)} · heatmap ${res.heatmap ? "gebruikt" : "niet beschikbaar"}` +
     (res.cached === false ? " · nieuwe API-call" : res.cached ? " · uit cache" : "") +
-    (res.real.length ? ` · <b style="color:var(--hit)">${hits} van ${res.rows.length}</b> raken een echte clip (${res.real.length} bekend)` : "");
+    (res.real.length ? ` · <b style="color:var(--hit)">${hits} van ${res.rows.length}</b> raken een echte clip (${res.real.length} bekend)` : "") +
+    (res.music_dropped ? ` · 🎵 ${res.music_dropped.length} moment(en) met muziek overgeslagen` : "");
   $("#cards").innerHTML = res.rows.map((r, i) => {
     const scores = ["emotional", "story", "informative", "hook", "standalone", "overall"].filter(c => r[c] !== "" && r[c] != null)
       .map(c => `<span class="chip">${c} ${r[c]}</span>`).join("");
@@ -385,6 +386,7 @@ function render() {
       ${r.why ? `<div class="why">${esc(r.why)}</div>` : ""}
       <div class="chips">${r.hits_real ? '<span class="chip hit">✓ echte clip</span>' : ""}
         <span class="chip">score ${(+r.score).toFixed(2)}</span>
+        ${r.music_check ? `<span class="chip">${esc(r.music_check === "geen muziek" ? "✓ geen muziek" : "muziek " + r.music_check)}</span>` : ""}
         ${r.most_replayed != null ? `<span class="chip">most replayed ${r.most_replayed}</span>` : ""}
         ${r.own_model !== "" && r.own_model != null ? `<span class="chip">eigen ranker ${(+r.own_model).toFixed(2)}</span>` : ""}${scores}</div>
       <details><summary>Tekst</summary>${esc(r.text)}</details>

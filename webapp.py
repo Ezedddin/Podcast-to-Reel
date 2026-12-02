@@ -37,6 +37,7 @@ from pathlib import Path
 import describe
 import local_llm
 import make_reel
+import music_check
 import uploader
 import pick_clips as pc
 import fill_transcripts as ft
@@ -124,7 +125,7 @@ def real_clips_by_video():
     return _real
 
 
-def run(job_id, vid, modes, top, picks):
+def run(job_id, vid, modes, top, picks, avoid_music=True):
     job = JOBS[job_id]
     with WORK:
         try:
@@ -152,6 +153,7 @@ def run(job_id, vid, modes, top, picks):
                 f"Kon het transcript niet maken ({type(e).__name__}: {str(e)[:200]})")
             job["state"], job["status"] = "done", "mislukt"
             return
+        want = top * 2 + 4 if avoid_music else top  # spare candidates for the ones with music
         for mode in modes:
             try:
                 job["status"] = f"{mode}: wachten"
@@ -165,12 +167,18 @@ def run(job_id, vid, modes, top, picks):
                         data = local_llm.pick(vid, name, status=status)
                     finally:
                         local_llm.unload()  # do not keep ~2.4 GB while the server waits
-                    res = pc.choose(vid, "llm", top, data, status=status)
+                    res = pc.choose(vid, "llm", want, data, status=status)
                     res["mode"] = mode
                 else:
-                    res = pc.choose(vid, mode, top, picks if mode == "llm" else None, status=status)
-                    if mode == "local":  # our ranker only scores: the 4B writes title + description
-                        describe.label_rows(vid, res["rows"], status=status)
+                    res = pc.choose(vid, mode, want, picks if mode == "llm" else None, status=status)
+                # no music in the moments (transcript markers + listening to the audio), keep the best `top`
+                if avoid_music:
+                    res["rows"], dropped = music_check.check_rows(vid, res["rows"], sc.transcript(vid), top, status)
+                    res["music_dropped"] = [{"start": r["start"], "end": r["end"], "why": w} for r, w in dropped]
+                else:
+                    res["rows"] = res["rows"][:top]
+                if mode == "local":  # our ranker only scores: the 4B writes title + description
+                    describe.label_rows(vid, res["rows"], status=status)
                 real = real_clips_by_video().get(vid, [])
                 for r in res["rows"]:
                     r["hits_real"] = any(x["start_sec"] < r["end_sec"] and x["end_sec"] > r["start_sec"] for x in real)
@@ -380,7 +388,7 @@ class Handler(BaseHTTPRequestHandler):
         job_id = uuid.uuid4().hex[:12]
         JOBS[job_id] = Job({"id": job_id, "video_id": vid, "modes": modes, "state": "running",
                         "status": "in de wachtrij" if WORK.locked() else "starten", "results": {}, "errors": {}})
-        start(run, job_id, vid, modes, top, picks)
+        start(run, job_id, vid, modes, top, picks, body.get("avoid_music", True) is not False)
         self._send(200, {"job": job_id, "video_id": vid})
 
     def log_message(self, fmt, *args):  # keep the console quiet except for errors

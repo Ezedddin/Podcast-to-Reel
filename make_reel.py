@@ -225,7 +225,11 @@ def captions(words, title, dst):
 
 
 
-def make(vid, start, end, title="", status=print):
+class MusicFound(Exception):
+    """The clip has music in it; no reel is made."""
+
+
+def make(vid, start, end, title="", status=print, avoid_music=True):
     """Make (or reuse) the reel; returns {"file", "url", "text"}."""
     OUT.mkdir(exist_ok=True)
     name = f"{vid}_{int(start)}-{int(end)}"
@@ -239,6 +243,18 @@ def make(vid, start, end, title="", status=print):
         tmp = Path(tmp)
         clip = download_part(vid, float(start), float(end), tmp, status)
         dur = float(end) - float(start)
+        if avoid_music:  # last check on exactly this clip: no reel with music in it
+            status("muziekcheck")
+            import music_check
+            raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(clip), "-ac", "1", "-ar", "48000",
+                                  "-f", "f32le", "-"], capture_output=True, check=True).stdout
+            ms = music_check.scores(np.frombuffer(raw, np.float32))
+            music_check.unload()
+            bad = [i for i, x in enumerate(ms) if x > music_check.THRESHOLD]
+            if bad:
+                w = music_check.WINDOW
+                raise MusicFound(f"Dit moment bevat muziek (rond {', '.join(f'{int(i * w)}-{int((i + 1) * w)} s' for i in bad)}"
+                                 " in de clip). Kies een ander moment.")
         words = transcribe(clip, status)
         text = " ".join(w["word"].strip() for w in words)
         an = fx.analyse(clip, status)
