@@ -10,7 +10,16 @@ LABEL="com.pctoreel.webapp"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 PORT="${PORT:-8000}"
 
-launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+DOMAIN="gui/$(id -u)"
+stop_service() {
+  launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
+  # bootout returns before the old process is gone; wait for it (else bootstrap fails with error 5)
+  for _ in $(seq 1 20); do
+    launchctl print "$DOMAIN/$LABEL" >/dev/null 2>&1 || return 0
+    sleep 0.5
+  done
+}
+stop_service
 if [ "${1:-}" = "stop" ]; then
   rm -f "$PLIST"
   echo "Service gestopt en verwijderd."
@@ -46,8 +55,22 @@ cat > "$PLIST" <<EOF
 </dict>
 </plist>
 EOF
-launchctl bootstrap "gui/$(id -u)" "$PLIST"
+plutil -lint "$PLIST" >/dev/null
+if ! launchctl bootstrap "$DOMAIN" "$PLIST" 2>/dev/null; then
+  sleep 3; stop_service
+  if ! launchctl bootstrap "$DOMAIN" "$PLIST"; then
+    echo "Starten via launchd lukt niet. Ben je via SSH ingelogd? Log dan eerst in op de Mac mini zelf" >&2
+    echo "(scherm of Screen Sharing) en draai dit script daar in Terminal." >&2
+    exit 1
+  fi
+fi
+launchctl kickstart -k "$DOMAIN/$LABEL" 2>/dev/null || true
 sleep 3
+if ! launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -q "state = running"; then
+  echo "De service start niet. Laatste regels van het logboek:" >&2
+  tail -20 logs/webapp.log >&2 || true
+  exit 1
+fi
 echo "Webapp draait. Open vanaf je laptop of telefoon (zelfde wifi):"
 echo "  http://$(scutil --get LocalHostName 2>/dev/null || hostname -s).local:$PORT"
 echo "Inloggen: gebruikersnaam mag alles zijn, wachtwoord = APP_PASSWORD uit .env"
