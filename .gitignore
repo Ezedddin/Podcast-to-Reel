@@ -36,3 +36,4 @@ models/2B-adapter/
 models/2-2B-adapter/
 models/4b-adapter/
 models/distill_bge-base-en-v1.5.joblib
+models/clap-htsat-unfused/

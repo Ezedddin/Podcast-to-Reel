@@ -24,6 +24,7 @@ import numpy as np
 
 HERE = Path(__file__).parent
 CLAP = "laion/clap-htsat-unfused"
+CLAP_LOCAL = HERE / "models" / "clap-htsat-unfused"   # a copy of the model (no download needed)
 WINDOW = 5.0
 MUSIC_LABELS = ["music", "background music under people talking", "a song with singing",
                 "a musical jingle or intro", "instrumental music"]
@@ -39,13 +40,22 @@ def marked(snips, a, b):
     return any(MARKER.search(s["text"]) for s in snips if s["start"] < b and s["start"] + s["duration"] > a)
 
 
+class ModelMissing(RuntimeError):
+    """The music model is not on this computer: no music check is possible."""
+
+
 def _load():
     if not _model:
         import torch
         from transformers import ClapModel, ClapProcessor
         dev = "mps" if torch.backends.mps.is_available() else "cpu"
-        model = ClapModel.from_pretrained(CLAP).to(dev).eval()
-        proc = ClapProcessor.from_pretrained(CLAP)
+        src = str(CLAP_LOCAL) if (CLAP_LOCAL / "config.json").exists() else CLAP
+        try:
+            model = ClapModel.from_pretrained(src).to(dev).eval()
+            proc = ClapProcessor.from_pretrained(src)
+        except Exception as e:
+            raise ModelMissing("het muziekmodel (CLAP) ontbreekt: zet de map models/clap-htsat-unfused "
+                               "in de projectmap of draai deploy/setup_mac_mini.sh opnieuw") from e
         with torch.no_grad():
             t = proc(text=MUSIC_LABELS + SPEECH_LABELS, return_tensors="pt", padding=True).to(dev)
             txt = model.get_text_features(**t)
@@ -110,6 +120,8 @@ def check_rows(vid, rows, snips, top, status=print):
             status(f"muziekcheck: moment {len(keep) + len(dropped) + 1} beluisteren")
             try:
                 music, s = listen(vid, r["start_sec"], r["end_sec"])
+            except ModelMissing:
+                raise  # never offer moments as music-free without having listened
             except Exception as e:  # download failed: keep it, but say so
                 r["music_check"] = f"niet gecontroleerd ({type(e).__name__})"
                 keep.append(r)
