@@ -114,6 +114,7 @@ details summary { cursor: pointer; }
       <label class="model"><input type="checkbox" name="m" value="chatgpt"><span class="dot" style="background:var(--m-chatgpt)"></span>ChatGPT <small id="gptnote">gratis uit cache, anders API-tegoed</small></label>
       <span id="ftModels" class="row" style="display:contents"></span>
       <label class="row" style="gap:6px">Top <input id="top" type="number" min="1" max="30" value="10"></label>
+      <label class="row" style="gap:6px;font-size:13px" title="Luistert naar elk moment en slaat momenten met muziek over; kost 1-2 minuten extra"><input type="checkbox" id="noMusic">Muziek vermijden <small>(langzamer)</small></label>
       <button class="primary" id="go" type="submit">Kies momenten</button>
       <button type="button" id="clearQueue" title="Stopt alles wat loopt of wacht: momenten kiezen, reels, posten">Wachtrij leegmaken</button>
     </div>
@@ -232,7 +233,7 @@ async function makeReel(res, r, btn) {
   $("#reelStatus").className = "meta"; $("#reelStatus").textContent = "starten…";
   $("#reelBox").scrollIntoView({ block: "nearest", behavior: "smooth" });
   const resp = await fetch("/api/reel", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ video_id: res.video_id, start_sec: r.start_sec, end_sec: r.end_sec, title: r.hook || r.title }) });
+    body: JSON.stringify({ video_id: res.video_id, start_sec: r.start_sec, end_sec: r.end_sec, title: r.hook || r.title, avoid_music: $("#noMusic").checked }) });
   const d = await resp.json();
   if (!resp.ok) { btn.disabled = false; $("#reelStatus").className = "err"; return $("#reelStatus").textContent = d.error; }
   const t0 = Date.now();
@@ -345,7 +346,7 @@ $("#f").onsubmit = async e => {
   if (!modes.length) return setStatus("Kies minstens één model", true);
   $("#go").disabled = true; setStatus("Starten…");
   const r = await fetch("/api/pick", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ video, modes, top: +$("#top").value || 10 }) });
+    body: JSON.stringify({ video, modes, top: +$("#top").value || 10, avoid_music: $("#noMusic").checked }) });
   const d = await r.json();
   if (!r.ok) { $("#go").disabled = false; return setStatus(d.error, true); }
   poll(d.job, Date.now());

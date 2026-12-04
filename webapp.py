@@ -164,7 +164,7 @@ def real_clips_by_video():
     return _real
 
 
-def run(job_id, vid, modes, top, picks, avoid_music=True):
+def run(job_id, vid, modes, top, picks, avoid_music=False):
     job = JOBS[job_id]
     with WORK:
         try:
@@ -236,7 +236,8 @@ def run_reel(job_id, body):
         try:
             job["reel"] = make_reel.make(body["video_id"], float(body["start_sec"]), float(body["end_sec"]),
                                          str(body.get("title", ""))[:120],
-                                         status=lambda s: job.__setitem__("status", s))
+                                         status=lambda s: job.__setitem__("status", s),
+                                         avoid_music=body.get("avoid_music") is True)
         except Exception as e:
             traceback.print_exc()
             job["errors"]["reel"] = f"{type(e).__name__}: {e}"
@@ -428,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
         job_id = uuid.uuid4().hex[:12]
         JOBS[job_id] = Job({"id": job_id, "video_id": vid, "modes": modes, "state": "running",
                         "status": waiting_status(WORK), "results": {}, "errors": {}})
-        start(run, job_id, vid, modes, top, picks, body.get("avoid_music", True) is not False)
+        start(run, job_id, vid, modes, top, picks, body.get("avoid_music") is True)
         self._send(200, {"job": job_id, "video_id": vid})
 
     def log_message(self, fmt, *args):  # keep the console quiet except for errors

@@ -229,7 +229,7 @@ class MusicFound(Exception):
     """The clip has music in it; no reel is made."""
 
 
-def make(vid, start, end, title="", status=print, avoid_music=True):
+def make(vid, start, end, title="", status=print, avoid_music=False):
     """Make (or reuse) the reel; returns {"file", "url", "text"}."""
     OUT.mkdir(exist_ok=True)
     name = f"{vid}_{int(start)}-{int(end)}"
