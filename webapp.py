@@ -28,7 +28,9 @@ import json
 import os
 import socket
 import re
+import subprocess
 import threading
+import weakref
 import traceback
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,6 +56,43 @@ REELS = HERE / "reels"
 JOBS = {}
 WORK = threading.Lock()
 UPLOAD = threading.Lock()  # one YouTube upload / login at a time
+
+
+# every child process (yt-dlp, ffmpeg) is tracked, so "clear the queue" can stop a running download
+# or encode at once instead of waiting until it finishes by itself
+CHILDREN = weakref.WeakSet()
+
+
+class _TrackedPopen(subprocess.Popen):
+    def __init__(self, *a, **k):
+        k.setdefault("start_new_session", True)  # own process group: yt-dlp's ffmpeg is stopped along with it
+        super().__init__(*a, **k)
+        CHILDREN.add(self)
+
+
+subprocess.Popen = _TrackedPopen  # subprocess.run uses it too
+
+
+def kill_children():
+    n = 0
+    for proc in list(CHILDREN):
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, 9)
+            except (ProcessLookupError, PermissionError):
+                proc.kill()
+            n += 1
+    return n
+
+
+def waiting_status(lock):
+    """Status for a new job: starting, queued behind a running job, or behind a cancelled one that is
+    still finishing a step that cannot be interrupted (e.g. Whisper, the 4B)."""
+    if not lock.locked():
+        return "starten"
+    if any(j["state"] == "running" for j in JOBS.values()):
+        return "in de wachtrij"
+    return "even wachten: de geannuleerde taak rondt zijn huidige stap af"
 
 
 class Cancelled(BaseException):
@@ -332,7 +371,8 @@ class Handler(BaseHTTPRequestHandler):
             jobs = [j for j in JOBS.values() if j["state"] == "running"]
             for j in jobs:
                 j.cancel()
-            return self._send(200, {"cancelled": len(jobs)})
+            killed = kill_children() if jobs else 0  # stop running downloads / ffmpeg right away
+            return self._send(200, {"cancelled": len(jobs), "stopped_processes": killed})
         if self.path.startswith("/api/post/"):
             kind = self.path.rsplit("/", 1)[-1]
             try:
@@ -351,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(409, {"error": "Er loopt al een YouTube-upload of inlog; wacht tot die klaar is."})
             busy = WORK.locked() if kind == "texts" else UPLOAD.locked() if kind in ("youtube", "plan") else False
             JOBS[job_id] = Job({"id": job_id, "kind": kind, "state": "running",
-                            "status": "in de wachtrij" if busy else "starten", "errors": {}})
+                            "status": waiting_status(WORK if kind == "texts" else UPLOAD) if busy else "starten", "errors": {}})
             start(run_post, job_id, kind, body)
             return self._send(200, {"job": job_id})
         if self.path == "/api/reel":
@@ -365,7 +405,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": f"Ongeldige aanvraag: {e}"})
             job_id = uuid.uuid4().hex[:12]
             JOBS[job_id] = Job({"id": job_id, "kind": "reel", "state": "running",
-                            "status": "in de wachtrij" if WORK.locked() else "starten", "errors": {}})
+                            "status": waiting_status(WORK), "errors": {}})
             start(run_reel, job_id, body)
             return self._send(200, {"job": job_id})
         if self.path != "/api/pick":
@@ -387,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": f"Ongeldige aanvraag: {e}"})
         job_id = uuid.uuid4().hex[:12]
         JOBS[job_id] = Job({"id": job_id, "video_id": vid, "modes": modes, "state": "running",
-                        "status": "in de wachtrij" if WORK.locked() else "starten", "results": {}, "errors": {}})
+                        "status": waiting_status(WORK), "results": {}, "errors": {}})
         start(run, job_id, vid, modes, top, picks, body.get("avoid_music", True) is not False)
         self._send(200, {"job": job_id, "video_id": vid})
 
