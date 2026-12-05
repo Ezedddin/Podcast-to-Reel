@@ -36,7 +36,7 @@ class Unavailable(Exception):
 def _download_audio(vid, folder):
     while True:
         p = subprocess.run(
-            [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", "bestaudio[ext=m4a]/bestaudio",
+            [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "-f", "bestaudio[ext=m4a]/bestaudio",
              "-o", f"{folder}/{vid}.%(ext)s", f"https://www.youtube.com/watch?v={vid}"],
             capture_output=True, text=True, timeout=1800)
         files = list(Path(folder).glob(f"{vid}.*"))

@@ -206,7 +206,7 @@ def pct(x):
 
 
 def heatmap(vid):
-    j = subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--skip-download", "-j", vid],
+    j = subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "--skip-download", "-j", vid],
                        capture_output=True, text=True)
     try:
         return json.loads(j.stdout).get("heatmap") or []

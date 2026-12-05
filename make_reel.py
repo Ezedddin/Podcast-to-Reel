@@ -41,7 +41,7 @@ GRADE = ("eq=contrast=1.07:saturation=1.12:gamma=0.98,"
 def download_part(vid, start, end, folder, status):
     status("video downloaden (alleen dit stuk, 1080p)")
     a, b = max(0.0, start - MARGIN), end + MARGIN
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings",
+    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4",
                     "-f", "bv*[height<=1080]+ba/b", "-S", "res:1080,ext:mp4", "--merge-output-format", "mp4",
                     "--download-sections", f"*{a:.2f}-{b:.2f}", "-o", str(folder / "part.%(ext)s"),
                     f"https://www.youtube.com/watch?v={vid}"], check=True, capture_output=True, timeout=900)

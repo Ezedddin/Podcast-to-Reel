@@ -58,6 +58,21 @@ WORK = threading.Lock()
 UPLOAD = threading.Lock()  # one YouTube upload / login at a time
 
 
+# IPv4 first for everything this process fetches (captions, Coverr, Hugging Face, YouTube upload):
+# on networks with broken IPv6 (seen on the Mac mini) connections otherwise hang until a timeout.
+# yt-dlp runs as its own process and gets --force-ipv4.
+_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_first(host, *args, **kwargs):
+    res = _getaddrinfo(host, *args, **kwargs)
+    v4 = [r for r in res if r[0] == socket.AF_INET]
+    return v4 or res
+
+
+if os.environ.get("ALLOW_IPV6") != "1":
+    socket.getaddrinfo = _ipv4_first
+
 # every child process (yt-dlp, ffmpeg) is tracked, so "clear the queue" can stop a running download
 # or encode at once instead of waiting until it finishes by itself
 CHILDREN = weakref.WeakSet()

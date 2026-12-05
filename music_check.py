@@ -72,7 +72,7 @@ def unload():
 def _audio(vid, a, b, folder):
     """48 kHz mono float audio of [a, b] of the YouTube video (only that part is downloaded)."""
     out = Path(folder) / "part.%(ext)s"
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "-f", "bestaudio",
+    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "-f", "bestaudio",
                     "--download-sections", f"*{a:.1f}-{b:.1f}", "-o", str(out),
                     f"https://www.youtube.com/watch?v={vid}"], check=True, capture_output=True, timeout=300)
     src = next(p for p in Path(folder).glob("part.*"))
