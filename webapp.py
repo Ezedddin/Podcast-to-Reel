@@ -290,6 +290,7 @@ def run_post(job_id, kind, body):
         job["state"], job["status"] = "done", "klaar"
 
 
+CHUNK = 2 * 1024 * 1024  # bytes per video range response
 PASSWORD = None  # set in main(); when set, every request needs it (HTTP Basic auth)
 
 
@@ -343,7 +344,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
     def _file(self, path):
-        """Serve a reel (mp4) with Range support, so the browser can seek."""
+        """Serve a reel (mp4) with Range support, so the browser can seek. Open-ended ranges get at most
+        CHUNK bytes (the player asks for the rest itself); a player that drops the connection (seeking,
+        switching video) is normal and not logged as an error."""
         if path.suffix != ".mp4" or not path.exists():
             return self._send(404, {"error": "not found"})
         size = path.stat().st_size
@@ -352,18 +355,22 @@ class Handler(BaseHTTPRequestHandler):
         if rng.startswith("bytes="):
             x, _, y = rng[6:].partition("-")
             a = int(x) if x else max(0, size - int(y))
-            b = int(y) if x and y else size - 1
-        with open(path, "rb") as f:
-            f.seek(a)
-            data = f.read(b - a + 1)
-        self.send_response(206 if rng else 200)
-        self.send_header("Content-Type", "video/mp4")
-        self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(len(data)))
-        if rng:
-            self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
-        self.end_headers()
-        self.wfile.write(data)
+            b = int(y) if x and y else min(size - 1, a + CHUNK - 1)
+        b = min(b, size - 1)
+        try:
+            with open(path, "rb") as f:
+                f.seek(a)
+                data = f.read(b - a + 1)
+            self.send_response(206 if rng else 200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(len(data)))
+            if rng:
+                self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def do_POST(self):
         if not self._authorized():
