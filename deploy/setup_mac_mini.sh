@@ -15,8 +15,8 @@ if ! command -v brew >/dev/null; then
   exit 1
 fi
 
-echo "== Homebrew: python 3.14 en ffmpeg"
-brew install python@3.14 ffmpeg
+echo "== Homebrew: python 3.14, ffmpeg en deno (deno: nodig voor YouTube-downloads)"
+brew install python@3.14 ffmpeg deno
 
 echo "== Python-omgeving (.venv)"
 PY="$(brew --prefix python@3.14)/bin/python3.14"

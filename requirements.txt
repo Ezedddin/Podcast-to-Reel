@@ -20,4 +20,4 @@ sentence-transformers==6.3.0
 torch==2.15.0
 transformers==5.23.0
 youtube-transcript-api==1.2.5
-yt-dlp==2026.11.23
+yt-dlp[default]==2026.11.23

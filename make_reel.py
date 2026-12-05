@@ -21,6 +21,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import ytdl
+
 import numpy as np
 
 import reel_fx as fx
@@ -41,10 +43,9 @@ GRADE = ("eq=contrast=1.07:saturation=1.12:gamma=0.98,"
 def download_part(vid, start, end, folder, status):
     status("video downloaden (alleen dit stuk, 1080p)")
     a, b = max(0.0, start - MARGIN), end + MARGIN
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4",
-                    "-f", "bv*[height<=1080]+ba/b", "-S", "res:1080,ext:mp4", "--merge-output-format", "mp4",
-                    "--download-sections", f"*{a:.2f}-{b:.2f}", "-o", str(folder / "part.%(ext)s"),
-                    f"https://www.youtube.com/watch?v={vid}"], check=True, capture_output=True, timeout=900)
+    ytdl.run(["-f", "bv*[height<=1080]+ba/b", "-S", "res:1080,ext:mp4", "--merge-output-format", "mp4",
+              "--download-sections", f"*{a:.2f}-{b:.2f}", "-o", str(folder / "part.%(ext)s"),
+              f"https://www.youtube.com/watch?v={vid}"], timeout=900)
     part = next(p for p in folder.glob("part.*") if p.suffix in (".mp4", ".mkv", ".webm"))
     # the section starts at a keyframe at or before a: find the real offset of `start` in the file
     first = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",

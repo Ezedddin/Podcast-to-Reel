@@ -20,6 +20,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import ytdl
+
 import numpy as np
 
 HERE = Path(__file__).parent
@@ -72,9 +74,8 @@ def unload():
 def _audio(vid, a, b, folder):
     """48 kHz mono float audio of [a, b] of the YouTube video (only that part is downloaded)."""
     out = Path(folder) / "part.%(ext)s"
-    subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "-f", "bestaudio",
-                    "--download-sections", f"*{a:.1f}-{b:.1f}", "-o", str(out),
-                    f"https://www.youtube.com/watch?v={vid}"], check=True, capture_output=True, timeout=300)
+    ytdl.run(["-f", "bestaudio", "--download-sections", f"*{a:.1f}-{b:.1f}", "-o", str(out),
+              f"https://www.youtube.com/watch?v={vid}"], timeout=300)
     src = next(p for p in Path(folder).glob("part.*"))
     raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "48000",
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout

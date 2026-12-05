@@ -35,6 +35,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import ytdl
+
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
@@ -206,8 +208,7 @@ def pct(x):
 
 
 def heatmap(vid):
-    j = subprocess.run([sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "--skip-download", "-j", vid],
-                       capture_output=True, text=True)
+    j = subprocess.run(ytdl.base() + ["--skip-download", "-j", vid], capture_output=True, text=True)
     try:
         return json.loads(j.stdout).get("heatmap") or []
     except json.JSONDecodeError:

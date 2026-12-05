@@ -17,6 +17,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import ytdl
+
 # the model is cached after the first run; without this every transcribe() call
 # asks Hugging Face for updates, and that request can hang forever on bad wifi
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -36,7 +38,7 @@ class Unavailable(Exception):
 def _download_audio(vid, folder):
     while True:
         p = subprocess.run(
-            [sys.executable, "-m", "yt_dlp", "-q", "--no-warnings", "--force-ipv4", "-f", "bestaudio[ext=m4a]/bestaudio",
+            ytdl.base() + ["-f", "bestaudio[ext=m4a]/bestaudio",
              "-o", f"{folder}/{vid}.%(ext)s", f"https://www.youtube.com/watch?v={vid}"],
             capture_output=True, text=True, timeout=1800)
         files = list(Path(folder).glob(f"{vid}.*"))
