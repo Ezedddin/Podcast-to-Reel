@@ -43,17 +43,23 @@ GRADE = ("eq=contrast=1.07:saturation=1.12:gamma=0.98,"
 def download_part(vid, start, end, folder, status):
     status("video downloaden (alleen dit stuk, 1080p)")
     a, b = max(0.0, start - MARGIN), end + MARGIN
-    ytdl.run(["-f", "bv*[height<=1080]+ba/b", "-S", "res:1080,ext:mp4", "--merge-output-format", "mp4",
-              "--download-sections", f"*{a:.2f}-{b:.2f}", "-o", str(folder / "part.%(ext)s"),
-              f"https://www.youtube.com/watch?v={vid}"], timeout=900)
-    part = next(p for p in folder.glob("part.*") if p.suffix in (".mp4", ".mkv", ".webm"))
-    # the section starts at a keyframe at or before a: find the real offset of `start` in the file
-    first = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-                                  "stream=start_time", "-of", "csv=p=0", str(part)],
-                                 capture_output=True, text=True).stdout.strip() or 0)
+    try:  # fast: only the ~6 s HLS pieces of this moment, 8 at a time (a few seconds)
+        part, t0 = ytdl.hls_section(vid, a, b, folder)
+        offset = start - t0
+    except Exception as e:  # no HLS for this video: let yt-dlp cut the stream (slow, ~100 s)
+        print(f"HLS lukte niet ({e}), val terug op yt-dlp --download-sections", flush=True)
+        ytdl.run(["-f", "bv*[height<=1080]+ba/b", "-S", "res:1080,ext:mp4", "--merge-output-format", "mp4",
+                  "--download-sections", f"*{a:.2f}-{b:.2f}", "-o", str(folder / "part.%(ext)s"),
+                  f"https://www.youtube.com/watch?v={vid}"], timeout=900)
+        part = next(p for p in folder.glob("part.*") if p.suffix in (".mp4", ".mkv", ".webm"))
+        # the section starts at a keyframe at or before a: find the real offset of `start` in the file
+        first = float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                                      "stream=start_time", "-of", "csv=p=0", str(part)],
+                                     capture_output=True, text=True).stdout.strip() or 0)
+        offset = start - a + first
     clip = folder / "clip.mp4"
     status("knippen")
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{start - a + first:.3f}", "-i", str(part),
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{offset:.3f}", "-i", str(part),
                     "-t", f"{end - start:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
                     "-c:a", "aac", "-b:a", "192k", str(clip)], check=True)
     return clip

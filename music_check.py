@@ -73,11 +73,15 @@ def unload():
 
 def _audio(vid, a, b, folder):
     """48 kHz mono float audio of [a, b] of the YouTube video (only that part is downloaded)."""
-    out = Path(folder) / "part.%(ext)s"
-    ytdl.run(["-f", "bestaudio", "--download-sections", f"*{a:.1f}-{b:.1f}", "-o", str(out),
-              f"https://www.youtube.com/watch?v={vid}"], timeout=300)
-    src = next(p for p in Path(folder).glob("part.*"))
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "48000",
+    try:  # fast: only the HLS pieces of this moment
+        src, t0 = ytdl.hls_section(vid, a, b, folder, video=False)
+        cut = ["-ss", f"{a - t0:.3f}", "-t", f"{b - a:.3f}"]
+    except Exception:  # no HLS: let yt-dlp cut the stream (slower)
+        out = Path(folder) / "part.%(ext)s"
+        ytdl.run(["-f", "bestaudio", "--download-sections", f"*{a:.1f}-{b:.1f}", "-o", str(out),
+                  f"https://www.youtube.com/watch?v={vid}"], timeout=300)
+        src, cut = next(p for p in Path(folder).glob("part.*")), []
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", *cut, "-i", str(src), "-ac", "1", "-ar", "48000",
                           "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32)
 
