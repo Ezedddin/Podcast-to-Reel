@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>PC to Reel – Technische handleiding</title>
+<link rel="stylesheet" href="stijl.css"></head><body>
+
+<div class="cover">
+  <span class="tag" style="background:#2f6fed;color:#fff">Technische handleiding</span>
+  <h1>Hoe <span>PC to Reel</span><br>van binnen werkt</h1>
+  <p class="sub">Voor developers: de pipeline, welk model wat doet, wat er gebeurt als je op een knop drukt, en hoe je traint, test en uitbreidt.</p>
+  <div class="shot" style="bottom:52mm">
+<pre style="margin:0;border-radius:0;font-size:10pt;padding:6mm 7mm;background:#161b22">link ──► transcript ──► kandidaat-vensters ──► <span style="color:#f5c400">ranker</span> ──► top 10
+                                                         │
+                   reel ◄── montage ◄── Whisper ◄── knippen ◄┘
+                     │
+                     └──► teksten (lokaal LLM) ──► YouTube / export</pre>
+  </div>
+  <div class="meta"><b>Repo:</b> github.com/Ezedddin/Podcast-to-Reel · Python 3.14 · Apple Silicon (MLX)<br>Versie december 2026 · Kamel Ezeddin</div>
+</div>
+
+<section style="page-break-before:auto">
+  <h2>Inhoud</h2>
+  <ol class="toc">
+    <li><b>1</b> Architectuur in één oogopslag</li>
+    <li><b>2</b> Installeren en draaien</li>
+    <li><b>3</b> Wat er gebeurt als je klikt</li>
+    <li><b>4</b> Hoe de ranker een moment kiest</li>
+    <li><b>5</b> Titels, muziekfilter en reels</li>
+    <li><b>6</b> Trainen en evalueren</li>
+    <li><b>7</b> Resultaten en waarom deze keuzes</li>
+    <li><b>8</b> Beperkingen en bekende problemen</li>
+    <li><b>9</b> Bestanden en mappen</li>
+  </ol>
+  <div class="box info"><b class="t">Voor wie</b><p>Je kunt Python lezen en weet ongeveer wat een embedding en een regressiemodel zijn. Je hoeft het project niet te kennen. Na deze handleiding weet je bij elke knop welke code draait en welk model er een beslissing neemt, zodat je een uitkomst kunt terugvolgen.</p></div>
+</section>
+
+<section>
+  <h2><span class="nr">1</span>Architectuur in één oogopslag</h2>
+  <p class="lead">Alles draait lokaal op de Mac. Alleen ChatGPT (optioneel) en Coverr (b-roll) gaan over internet; YouTube alleen voor downloaden en uploaden.</p>
+  <div class="pipe">
+    <div class="row"><div class="k">1 · Transcript<small>wat wordt er gezegd</small></div><div class="d">YouTube-ondertitels (seconden). Geen ondertitels? Audio downloaden en uitschrijven met Whisper, ±5 min per uur video.</div><div class="f">ytdl.py<br>whisper_transcripts.py</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k">2 · Heatmap<small>“Most replayed”</small></div><div class="d">Per stukje video hoe vaak kijkers het opnieuw afspelen. Bestaat niet voor elke video.</div><div class="f">pick_clips.py<br>heatmap()</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k">3 · Kandidaten<small>alle mogelijke clips</small></div><div class="d">Elke 5 s een start, lengtes 25/40/55/75 s. Een aflevering van 3 uur geeft ±8.600 vensters. Reclame (promocodes, “dot com slash”) krijgt score −1.</div><div class="f">suggest_clips.py<br>ads.py</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k ai">4 · Ranker<small>eigen model, lokaal</small></div><div class="d">MiniLM-embeddings + woordtellingen → twee ridge-regressies → score. Beste 10 die elkaar niet overlappen. Zie hoofdstuk 4.</div><div class="f">distill.py<br>models/distill.joblib</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k ai">5 · Titel + uitleg<small>Qwen3.5-4B, fine-tuned</small></div><div class="d">Per gekozen moment een hook-titel en 1–2 zinnen waarom het werkt.</div><div class="f">describe.py<br>models/qwen3.5-4b-mlx</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k ai">6 · Muziekfilter<small>CLAP, optioneel</small></div><div class="d">Markers in het transcript ([Music]) + luisteren in vensters van 5 s. Kans op muziek &gt; 0,5 → moment eruit.</div><div class="f">music_check.py</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k">7 · Reel<small>1080×1920 mp4</small></div><div class="d">Stuk downloaden, Whisper-woordtijden, virtuele camera op het gezicht, nep-multicam, punch zooms, b-roll, hook-titel, karaoke-ondertitels, kleurcorrectie.</div><div class="f">make_reel.py<br>reel_fx.py</div></div>
+    <div class="arrow">▼</div>
+    <div class="row"><div class="k">8 · Posten<small>YouTube API / export</small></div><div class="d">Teksten per platform door het lokale LLM; upload of inplannen via YouTube Data API v3; map voor TikTok/Instagram.</div><div class="f">uploader.py</div></div>
+  </div>
+  <p class="legend"><i style="background:#f5c400"></i>stap waar een AI-model beslist <i style="background:#15171c"></i>gewone code</p>
+</section>
+
+<section>
+  <h2><span class="nr">2</span>Installeren en draaien</h2>
+  <h3>Vereisten</h3>
+  <ul>
+    <li>Mac met Apple Silicon (M1–M4). MLX (Whisper en het 4B-model) draait niet op Intel of Windows.</li>
+    <li>Homebrew, ±20 GB vrij. Het script installeert zelf Python 3.14, ffmpeg en deno (deno is nodig voor yt-dlp).</li>
+  </ul>
+  <h3>Eenmalige setup</h3>
+<pre>git clone https://github.com/Ezedddin/Podcast-to-Reel.git && cd Podcast-to-Reel
+bash deploy/setup_mac_mini.sh       <span class="c"># .venv, pip install, modellen, 4B uit adapter (~9 GB download), checklist</span>
+bash deploy/install_service.sh      <span class="c"># optioneel: draait als achtergronddienst, ook na herstart</span></pre>
+  <p>Het script eindigt met een lijst <code>ok</code> / <code>MIST</code>. Het CLAP-muziekmodel (<code>models/clap-htsat-unfused</code>) staat niet in de repo en moet je kopiëren; zonder werkt alles behalve “Muziek vermijden”.</p>
+
+  <h3>Starten</h3>
+<pre>.venv/bin/python webapp.py                       <span class="c"># http://localhost:8000</span>
+.venv/bin/python webapp.py --host 0.0.0.0        <span class="c"># bereikbaar in je netwerk: vereist APP_PASSWORD</span></pre>
+
+  <h3>Configuratie (<code>.env</code>)</h3>
+  <p>Zet deze sleutels in een bestand <code>.env</code> in de projectmap. Dit bestand staat bewust niet op GitHub; commit het nooit.</p>
+  <table>
+    <tr><th>Sleutel</th><th>Nodig?</th><th>Waarvoor</th></tr>
+    <tr><td>APP_PASSWORD</td><td>alleen bij <code>--host 0.0.0.0</code></td><td class="wrap">HTTP Basic auth op elke request, zodat niet iedereen op je wifi kan posten.</td></tr>
+    <tr><td>OPENAI_API_KEY</td><td>optioneel</td><td class="wrap">De ChatGPT-optie op afleveringen die nog niet in de cache staan.</td></tr>
+    <tr><td>ANTHROPIC_API_KEY</td><td>optioneel</td><td class="wrap">Alternatieve LLM-route voor experimenten.</td></tr>
+    <tr><td>COVERR_API_KEY</td><td>optioneel</td><td class="wrap">B-roll-video's in de reel. Zonder: geen b-roll, de rest werkt.</td></tr>
+  </table>
+  <p>Voor YouTube-upload heb je daarnaast <code>client_secret.json</code> nodig (eigen Google Cloud-project, zie <code>YOUTUBE_SETUP.md</code>). Na de eerste login staat het token in <code>youtube_token.json</code>. Beide privé houden.</p>
+</section>
+
+<section>
+  <h2><span class="nr">3</span>Wat er gebeurt als je klikt</h2>
+  <p class="lead">De webapp (<code>webapp.py</code>) is een kleine HTTP-server zonder framework. Elke zware actie wordt een <b>job</b> in een thread; de pagina vraagt de status op via <code>/api/job/&lt;id&gt;</code>. Een lock (<code>WORK</code>) zorgt dat er maar één ding tegelijk de GPU gebruikt; uploads hebben een eigen lock.</p>
+  <figure><img src="img/1-start.jpg" alt=""><figcaption>Invoer links: link, modelkeuze, Top en Muziek vermijden.</figcaption></figure>
+  <table>
+    <tr><th>Knop / optie</th><th>Request</th><th>Wat er draait</th></tr>
+    <tr><td>Kies momenten</td><td><code>POST /api/pick</code></td><td class="wrap"><code>run()</code>: transcript ophalen of maken → per aangevinkt model <code>pick_clips.choose()</code> → evt. muziekfilter → bij de eigen ranker titels via <code>describe.label_rows()</code>. Fout bij één model? De andere gaan door.</td></tr>
+    <tr><td>Eigen ranker</td><td>mode <code>local</code></td><td class="wrap"><code>local_moments()</code>: alle vensters scoren met <code>distill.joblib</code>, NMS, top N. Gratis, ±45 s voor 3 uur.</td></tr>
+    <tr><td>ChatGPT</td><td>mode <code>chatgpt</code></td><td class="wrap">Antwoord uit <code>llm_picks/</code> als het er al is (gratis). Anders een nieuwe API-call naar GPT-5.5, ±$0,46 per aflevering. Gecombineerd met de heatmap.</td></tr>
+    <tr><td>Fine-tuned LLM's</td><td>mode <code>ft:&lt;naam&gt;</code></td><td class="wrap"><code>local_llm.pick()</code>: Qwen met LoRA-adapter leest het transcript in stukken van 15 min. Werkt alleen op testafleveringen tenzij omgezet met <code>prepare_local_llm.py</code>. Model wordt na afloop uit het geheugen gehaald (±2,4 GB).</td></tr>
+    <tr><td>Top</td><td><code>top</code> (1–30)</td><td class="wrap">Aantal momenten. Met muziekfilter haalt hij er <code>2×top+4</code> op, zodat er na het wegfilteren genoeg over is.</td></tr>
+    <tr><td>Muziek vermijden</td><td><code>avoid_music</code></td><td class="wrap"><code>music_check.check_rows()</code>, ook bij het maken van de reel.</td></tr>
+    <tr><td>Wachtrij leegmaken</td><td><code>POST /api/cancel</code></td><td class="wrap">Zet lopende jobs op geannuleerd en killt kindprocessen (yt-dlp, ffmpeg).</td></tr>
+    <tr><td>Maak reel</td><td><code>POST /api/reel</code></td><td class="wrap"><code>make_reel.make(video_id, start, end, titel)</code>. Gecachet: zelfde stuk = direct klaar.</td></tr>
+    <tr><td>Teksten (opnieuw) schrijven</td><td><code>/api/post/texts</code></td><td class="wrap"><code>uploader.texts()</code>: lokaal LLM schrijft titel, beschrijving, tags, TikTok- en Instagram-tekst → <code>reels/&lt;naam&gt;.post.json</code>.</td></tr>
+    <tr><td>Teksten opslaan</td><td><code>/api/post/save</code></td><td class="wrap">Schrijft jouw bewerkingen naar hetzelfde JSON-bestand.</td></tr>
+    <tr><td>Nu / Inplannen op YouTube</td><td><code>/api/post/youtube</code></td><td class="wrap"><code>uploader.upload()</code>. Met tijd: upload als privé met <code>publishAt</code>; YouTube zet hem zelf openbaar.</td></tr>
+    <tr><td>Een hele dag inplannen</td><td><code>/api/post/plan</code></td><td class="wrap"><code>plan_day()</code> verdeelt reels over 09:00–21:00 (5 slots).</td></tr>
+    <tr><td>Exporteer voor TikTok en Reels</td><td><code>/api/post/export</code></td><td class="wrap">Map <code>exports/&lt;naam&gt;/</code> met mp4 + tekst per platform (geen open upload-API voor persoonlijke accounts).</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="nr">4</span>Hoe de ranker een moment kiest</h2>
+  <p class="lead">Dit is het deel dat docenten en developers het vaakst vragen: <i>waarom koos hij dít stuk?</i> Je kunt elke keuze terugvolgen.</p>
+
+  <h3>Het idee: ChatGPT nadoen, maar dan lokaal en gratis</h3>
+  <p>Eerst heb ik ChatGPT op bijna 100 afleveringen laten kiezen welke momenten goed zijn. Dat werkte, maar kost geld per aflevering en duurt minuten. Daarom heb ik een klein model getraind dat leert te voorspellen <b>wat ChatGPT zou kiezen</b> en <b>wat kijkers vaak opnieuw afspelen</b> (de heatmap). Dat heet distillatie: een groot model is de leraar, een klein model de leerling.</p>
+
+  <div class="grid2">
+    <div class="card"><h3>Wat de leerling ziet (features)</h3>
+      <ul>
+        <li>MiniLM-embedding van het hele venster</li>
+        <li>embedding van de <b>eerste 15 woorden</b> (de hook)</li>
+        <li>embedding van de <b>laatste 15 woorden</b> (de afsluiting)</li>
+        <li>woordtellingen (vragen, getallen, “I”, emotiewoorden…) en lengte</li>
+      </ul>
+      <p style="font-size:9pt;color:var(--muted)">Alleen tekst. Geen video, geen API.</p></div>
+    <div class="card"><h3>Wat hij voorspelt (twee koppen)</h3>
+      <ul>
+        <li><b>gpt</b>: hoeveel het venster overlapt met een ChatGPT-moment × de score die ChatGPT gaf</li>
+        <li><b>heat</b>: percentiel van “Most replayed” binnen de aflevering</li>
+      </ul>
+      <p style="font-size:9pt;color:var(--muted)">Twee ridge-regressies (StandardScaler + Ridge, α = 30), getraind op elk 3e venster omdat buren bijna gelijk zijn.</p></div>
+  </div>
+
+  <h3>De score</h3>
+  <div class="formula">score = ( pct(<span>gpt-kop</span>) + pct(<span>echte heatmap</span> of <span>voorspelde heat</span>) ) / 2</div>
+  <p><code>pct</code> = percentiel binnen deze aflevering, zodat afleveringen onderling niet uitmaken. Heeft de video een echte heatmap, dan gebruikt hij die; zo niet, dan de voorspelling. Dat zie je in de app als “heatmap niet beschikbaar”.</p>
+
+  <h3>Van scores naar tien momenten</h3>
+  <ol>
+    <li>Reclamevensters krijgen −1 en vallen af.</li>
+    <li>Sorteer op score. Neem het beste venster, gooi alles weg dat ermee overlapt of binnen 20 s ligt (non-maximum suppression), herhaal.</li>
+    <li>Het 4B-model schrijft per moment een titel en uitleg (hoofdstuk 5).</li>
+  </ol>
+
+  <div class="box info"><b class="t">Een uitkomst terugvolgen in de app</b>
+    <p>Elk moment toont <b>score</b> (de eindscore hierboven), <b>eigen ranker</b> (alleen de gpt-kop) en de <b>hook</b>. Klik op <b>Tekst</b> voor het transcript van dat venster. Hoge eigen-ranker-score maar lage eindscore? Dan vond de heatmap het minder. Zo zie je welk signaal de keuze droeg.</p></div>
+</section>
+
+<section class="flow">
+  <h2><span class="nr">5</span>Titels, muziekfilter en reels</h2>
+  <h3>Titels en uitleg (describe.py)</h3>
+  <p>De ranker geeft alleen getallen. Voor de titel gebruik ik Qwen3.5-4B, lokaal via MLX, gefinetuned met QLoRA (r = 16, 1 epoch, LR 2e-4, max 8192 tokens). De prompt vraagt JSON met <code>title</code> (4–8 woorden, trouw aan wat er gezegd wordt) en <code>why</code>. Gecachet in <code>llm_local/describe/</code>.</p>
+  <div class="box let"><b class="t">Bekend probleem</b><p>Qwen3.5 “denkt” standaard eerst hardop; in de eerste run waren daardoor 202 van 204 antwoorden geen geldige JSON. Opgelost met een leeg think-blok in de prompt. Daarnaast nam het model het voorbeeld uit de prompt (“The <i>one</i> habit…”) te letterlijk over: 18 van 54 titels bevatten “one”. Het voorbeeld moet eruit of breder.</p></div>
+
+  <h3>Muziekfilter (music_check.py)</h3>
+  <p>Twee controles: (1) markers als <code>[Music]</code> in het transcript, (2) het CLAP-model luistert in vensters van 5 s en telt de kans op muzieklabels op. Eén venster boven 0,5 → het moment valt af en de volgende kandidaat schuift door. Standaard <b>uit</b>, omdat het trager is; aanzetten vóór posten.</p>
+
+  <h3>Reel maken (make_reel.py + reel_fx.py)</h3>
+  <ol>
+    <li>Download alleen dat stuk in 1080p (<code>yt-dlp --download-sections</code>, 3 s marge) en knip exact met ffmpeg.</li>
+    <li>Whisper (small.en, MLX) geeft tijden per woord.</li>
+    <li>Virtuele 9:16-camera volgt het gezicht van de spreker; wissel tussen wijd en strak op zinseinden (nep-multicam); punch zooms op nadrukwoorden.</li>
+    <li>B-roll van Coverr; zoektermen bedacht door het lokale LLM. Geen passend moment = geen b-roll.</li>
+    <li>Hook-titel 5 s in beeld, karaoke-ondertitels (huidig woord geel), kleurcorrectie, H.264 + AAC.</li>
+  </ol>
+  <p>Uitvoer: <code>reels/&lt;id&gt;_&lt;start&gt;-&lt;eind&gt;.mp4</code> + <code>.ass</code> + <code>.json</code>. Verandert de montage, verhoog dan <code>VERSION</code>; oude reels worden dan opnieuw gemaakt.</p>
+</section>
+
+<section>
+  <h2><span class="nr">6</span>Trainen en evalueren</h2>
+  <p class="lead">De ranker is opnieuw te trainen zonder API-kosten, zolang de ChatGPT-labels in <code>llm_picks/</code> staan.</p>
+<pre><span class="c"># 1. ChatGPT-labels voor nieuwe afleveringen (kost geld, vraagt API-key)</span>
+python build_llm_set.py
+
+<span class="c"># 2. Ranker: features → 5-fold test → eindmodel in models/distill.joblib</span>
+python distill.py
+DISTILL_EMB=BAAI/bge-base-en-v1.5 python distill.py   <span class="c"># ander embeddingmodel, eigen cache</span>
+
+<span class="c"># 3. Vergelijken met echte clips van de podcast</span>
+python eval_picks.py
+
+<span class="c"># 4. Lokaal LLM: trainset bouwen, finetunen, testen, omzetten voor de Mac</span>
+python build_chunked_set.py
+python eval_finetune.py
+python prepare_local_llm.py</pre>
+
+  <h3>Hoe er getest wordt</h3>
+  <ul>
+    <li><b>Maatstaf</b>: hoeveel echte clips die de podcast zelf postte, vallen in onze top 10. Dat is wat mensen echt goed vonden.</li>
+    <li><b>GroupKFold op aflevering</b>: elke aflevering wordt gescoord door een model dat haar nooit gezien heeft. Anders lekt informatie van buurvensters.</li>
+    <li><b>Bootstrap</b> over 20 testafleveringen voor een betrouwbaarheidsinterval. Zonder interval leek het verschil met ChatGPT groter dan het is.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="nr">7</span>Resultaten en waarom deze keuzes</h2>
+  <table>
+    <tr><th>Methode</th><th>Echte clips in top 10 (gem.)</th><th>95%-interval</th></tr>
+    <tr><td>Eigen ranker + echte heatmap</td><td>1,80</td><td>1,10 – 2,55</td></tr>
+    <tr><td>ChatGPT (GPT-5.5) + heatmap</td><td>1,70</td><td>0,95 – 2,50</td></tr>
+    <tr><td>Qwen3.5-4B fine-tuned + heatmap</td><td>1,35</td><td>–</td></tr>
+    <tr><td>Qwen3.5-4B fine-tuned</td><td>1,10</td><td>–</td></tr>
+    <tr><td>Willekeurig</td><td>1,02</td><td>–</td></tr>
+  </table>
+  <p>Het verschil tussen de eigen ranker en ChatGPT is +0,10 met interval [−0,55; 0,70]: <b>niet aantoonbaar beter, wel even goed</b>, maar gratis, lokaal en ±45 s per aflevering in plaats van ±$0,46 en minuten. Ten opzichte van willekeurig is hij duidelijk beter (+0,78).</p>
+  <table>
+    <tr><th>Keuze</th><th>Waarom</th></tr>
+    <tr><td>Ridge, geen groot netwerk</td><td class="wrap">Eerdere classifiers (SVM) haalden train-AUC 1,00 en test 0,62: overfitting op weinig data. Ridge met sterke regularisatie generaliseert beter en is uitlegbaar.</td></tr>
+    <tr><td>MiniLM, niet bge</td><td class="wrap">Op 51 afleveringen: MiniLM 2,00 vs bge 1,75. Kleiner, sneller, niet slechter.</td></tr>
+    <tr><td>Heatmap meenemen</td><td class="wrap">Eigen ranker mét heatmap scoort +0,65 hoger dan zonder. Het is een echt kijkersignaal.</td></tr>
+    <tr><td>4B voor titels, niet voor kiezen</td><td class="wrap">Als kiezer haalde de 4B 1,10; als schrijver van titels is hij goed genoeg en lokaal.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="nr">8</span>Beperkingen en bekende problemen</h2>
+  <table>
+    <tr><th>Probleem</th><th>Gevolg</th><th>Status / workaround</th></tr>
+    <tr><td>Misleidende titels</td><td class="wrap">15 van 54 titels (28%) misleidend, 10 overdreven.</td><td class="wrap">Gebruiker controleert vóór posten. Prompt-voorbeeld aanpassen staat open.</td></tr>
+    <tr><td>Muziekmomenten</td><td class="wrap">5 gekozen momenten waren alleen muziek.</td><td class="wrap">Muziekfilter, standaard uit.</td></tr>
+    <tr><td>Polariserende keuzes</td><td class="wrap">Zero-shot gemeten: willekeurig 38%, eigen 47%, ChatGPT 52%, echte clips 60% polariserend. Het model leert wat scoort, en dat is vaak ruzie.</td><td class="wrap">Bewust gemeten, nog niet tegengestuurd.</td></tr>
+    <tr><td>YouTube-blokkade</td><td class="wrap">Na ±10 ondertitel-requests blokkeert YouTube het IP tijdelijk.</td><td class="wrap">Valt automatisch terug op Whisper.</td></tr>
+    <tr><td>Alleen Apple Silicon</td><td class="wrap">Geen Windows/Linux/Intel.</td><td class="wrap">MLX-afhankelijk. Een cloudversie staat op de lijst.</td></tr>
+    <tr><td>Installatie</td><td class="wrap">Te technisch voor niet-developers (feedback testgebruiker).</td><td class="wrap">Gebruikershandleiding als tussenstap.</td></tr>
+    <tr><td>Bron en toestemming</td><td class="wrap">De app noemt de podcastmaker niet automatisch.</td><td class="wrap">Naam + link handmatig in de beschrijving.</td></tr>
+    <tr><td>Kleine dataset</td><td class="wrap">20 testafleveringen → brede intervallen.</td><td class="wrap">Meer afleveringen labelen.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="nr">9</span>Bestanden en mappen</h2>
+  <table>
+    <tr><th>Pad</th><th>Inhoud</th></tr>
+    <tr><td>webapp.py</td><td class="wrap">Server, routes, jobs, locks.</td></tr>
+    <tr><td>pick_clips.py</td><td class="wrap"><code>choose()</code>: één ingang voor alle modellen; heatmap, NMS, reclamefilter.</td></tr>
+    <tr><td>suggest_clips.py</td><td class="wrap">Transcript laden, kandidaat-vensters, <code>pct</code>, <code>MIN_GAP</code>.</td></tr>
+    <tr><td>distill.py · text_features.py</td><td class="wrap">Features en training van de eigen ranker.</td></tr>
+    <tr><td>describe.py · local_llm.py</td><td class="wrap">Lokaal LLM: titels en (fine-tuned) kiezen.</td></tr>
+    <tr><td>music_check.py · ads.py</td><td class="wrap">Muziek- en reclamefilter.</td></tr>
+    <tr><td>make_reel.py · reel_fx.py</td><td class="wrap">Montage van de reel.</td></tr>
+    <tr><td>uploader.py</td><td class="wrap">Teksten, YouTube-upload, planning, export.</td></tr>
+    <tr><td>models/</td><td class="wrap">distill.joblib, qwen3.5-4b-mlx, adapters, clap-htsat-unfused.</td></tr>
+    <tr><td>transcripts/ · llm_picks/</td><td class="wrap">Cache van transcripten en ChatGPT-antwoorden.</td></tr>
+    <tr><td>reels/ · exports/</td><td class="wrap">Gemaakte reels (+ .post.json) en exportmappen.</td></tr>
+    <tr><td>deploy/</td><td class="wrap">Setup, service en sync naar een Mac mini.</td></tr>
+  </table>
+  <div class="footer-note">Voor gebruikers zonder technische achtergrond is er een aparte <b>Gebruikershandleiding</b>. Gevonden bug of vraag? Open een issue op GitHub met de statusregel uit de app en de Terminal-output.</div>
+</section>
+
+</body></html>

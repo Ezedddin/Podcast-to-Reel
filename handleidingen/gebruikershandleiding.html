@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8"><title>PC to Reel – Gebruikershandleiding</title>
+<link rel="stylesheet" href="stijl.css"></head><body>
+
+<div class="cover">
+  <span class="tag">Gebruikershandleiding</span>
+  <h1>Van podcast<br>naar <span>reel</span></h1>
+  <p class="sub">Plak een YouTube-link, kies een moment en krijg een verticale video met ondertitels die je zo kunt posten.</p>
+  <div class="shot"><img src="img/3-resultaten.jpg" alt=""></div>
+  <div class="meta"><b>PC to Reel</b> · voor iedereen die clips wil maken, geen technische kennis nodig<br>Versie december 2026 · Kamel Ezeddin</div>
+</div>
+
+<section style="page-break-before:auto">
+  <h2>In deze handleiding</h2>
+  <ol class="toc">
+    <li><b>1</b> Wat doet de app?</li>
+    <li><b>2</b> Wat heb je nodig?</li>
+    <li><b>3</b> Installeren (één keer)</li>
+    <li><b>4</b> De app openen</li>
+    <li><b>5</b> Een reel maken, stap voor stap</li>
+    <li><b>6</b> Posten en inplannen</li>
+    <li><b>7</b> Checklist voordat je post</li>
+    <li><b>8</b> Als iets niet werkt</li>
+  </ol>
+
+  <h2 style="margin-top:10mm"><span class="nr">1</span>Wat doet de app?</h2>
+  <p class="lead">Een podcast duurt vaak twee of drie uur. Daar zitten een paar momenten in die goed werken als korte video. Die zoeken kost normaal uren. Deze app doet het voor je in ongeveer een minuut.</p>
+  <p>Je plakt een link van een YouTube-podcast. De app leest wat er gezegd wordt, zoekt de stukken die het meest kans hebben om goed te scoren en laat er tien zien, elk met een titel en een korte uitleg. Jij kiest er een. De app knipt dat stuk, maakt het verticaal (9:16), volgt de spreker met de camera, zet grote ondertitels in beeld en schrijft een titel en teksten voor YouTube, TikTok en Instagram.</p>
+  <div class="box info"><b class="t">Goed om te weten</b><p>De app kiest moment en titel, maar <b>jij</b> beslist wat er online komt. De app maakt soms fouten: een titel die overdreven is, of een moment dat vooral muziek is. Daarom staat er in hoofdstuk 7 een korte checklist.</p></div>
+
+  <h2 style="margin-top:8mm"><span class="nr">2</span>Wat heb je nodig?</h2>
+  <ul class="check">
+    <li>Een <b>Mac met een Apple-chip</b> (M1, M2, M3 of M4). Een oudere Mac met Intel-chip of een Windows-laptop werkt niet.</li>
+    <li>Ongeveer <b>20 GB vrije ruimte</b> en een goede internetverbinding voor de eerste installatie.</li>
+    <li>Een half uur tijd voor de installatie. Daarna start de app in een paar seconden.</li>
+    <li>Alleen als je direct naar YouTube wilt posten: een YouTube-kanaal en de eenmalige koppeling uit <code>YOUTUBE_SETUP.md</code> (± 10 minuten).</li>
+  </ul>
+</section>
+
+<section class="flow">
+  <h2><span class="nr">3</span>Installeren (één keer)</h2>
+  <p class="lead">Je typt een paar regels in het programma Terminal. Je hoeft niet te begrijpen wat ze doen: kopieer ze precies en druk na elke regel op Enter.</p>
+
+  <div class="step"><div class="n">1</div><div>
+    <h3>Open Terminal</h3>
+    <p>Druk op <b>Cmd + spatie</b>, typ <b>Terminal</b> en druk op Enter. Er opent een venster waarin je tekst kunt typen.</p>
+  </div></div>
+
+  <div class="step"><div class="n">2</div><div>
+    <h3>Installeer Homebrew (als je het nog niet hebt)</h3>
+    <p>Homebrew is een gratis installatieprogramma voor de Mac. Ga naar <a href="https://brew.sh">brew.sh</a>, kopieer de regel die daar bovenaan staat, plak die in Terminal en druk op Enter. Het vraagt om het wachtwoord van je Mac; dat typ je zelf in (je ziet de tekens niet, dat hoort zo).</p>
+  </div></div>
+
+  <div class="step"><div class="n">3</div><div>
+    <h3>Haal de app op</h3>
+<pre>cd ~
+git clone https://github.com/Ezedddin/Podcast-to-Reel.git
+cd Podcast-to-Reel</pre>
+  </div></div>
+
+  <div class="step"><div class="n">4</div><div>
+    <h3>Laat alles automatisch installeren</h3>
+<pre>bash deploy/setup_mac_mini.sh</pre>
+    <p>Dit duurt 15 tot 30 minuten. Er komt veel tekst voorbij; dat is normaal. Aan het eind staat een lijstje met <b>ok</b> of <b>MIST</b> per onderdeel.</p>
+    <div class="box let"><b class="t">Let op</b><p>Staat er <b>MIST muziekmodel</b>? Dat onderdeel staat (nog) niet online. Vraag mij om de map <code>clap-htsat-unfused</code> en zet die in de map <code>models</code>. Zonder dit onderdeel werkt alles, behalve de optie “Muziek vermijden”.</p></div>
+  </div></div>
+
+  <div class="box tip"><b class="t">Eerlijk</b><p>Een vriend die de app testte zei dat installeren via GitHub te ingewikkeld is voor mensen zonder technische achtergrond. Dat klopt. Deze stappen zijn de kortste route die er nu is; een versie die je met één dubbelklik installeert staat op de lijst.</p></div>
+</section>
+
+<section class="flow">
+  <h2><span class="nr">4</span>De app openen</h2>
+  <p class="lead">Elke keer dat je de app wilt gebruiken, doe je twee dingen.</p>
+
+  <div class="step"><div class="n">1</div><div>
+    <h3>Start de app in Terminal</h3>
+<pre>cd ~/Podcast-to-Reel
+.venv/bin/python webapp.py</pre>
+    <p>Laat dit Terminal-venster open zolang je de app gebruikt. Sluit je het, dan stopt de app.</p>
+  </div></div>
+
+  <div class="step"><div class="n">2</div><div>
+    <h3>Open de app in je browser</h3>
+    <p>Ga in Safari of Chrome naar <b>http://localhost:8000</b>. Je ziet nu het beginscherm.</p>
+  </div></div>
+
+  <figure><img src="img/1-start.jpg" alt=""><figcaption>Het beginscherm: links kies je de video en de instellingen, rechts komen straks de momenten.</figcaption></figure>
+</section>
+
+<section>
+  <h2><span class="nr">5</span>Een reel maken, stap voor stap</h2>
+
+  <div class="step"><div class="n">1</div><div>
+    <h3>Plak de link van de podcast</h3>
+    <p>Kopieer de link van de aflevering op YouTube en plak die in het bovenste veld. Wil je eerst rondkijken? Kies dan een aflevering uit het lijstje <b>“… of kies een bekende aflevering”</b>.</p>
+  </div></div>
+
+  <div class="step"><div class="n">2</div><div>
+    <h3>Laat de standaardinstellingen staan</h3>
+    <p>Onder de link staan een paar vinkjes. Voor normaal gebruik hoef je niets te veranderen: het eerste vinkje (<b>Eigen ranker</b>) staat aan, is gratis en werkt op je eigen Mac.</p>
+    <table>
+      <tr><th>Optie</th><th>Wat het doet</th><th>Advies</th></tr>
+      <tr><td>Eigen ranker</td><td class="wrap">Zoekt de beste momenten, op je eigen Mac.</td><td class="wrap">Aan laten</td></tr>
+      <tr><td>ChatGPT</td><td class="wrap">Laat een betaalde online dienst meekijken. Kost geld als de aflevering nog niet eerder is gedaan.</td><td class="wrap">Uit, tenzij je wilt vergelijken</td></tr>
+      <tr><td>Overige vinkjes</td><td class="wrap">Testmodellen van de maker. Werken maar op een paar afleveringen.</td><td class="wrap">Uit</td></tr>
+      <tr><td>Top</td><td class="wrap">Hoeveel momenten je wilt zien.</td><td class="wrap">10</td></tr>
+      <tr><td>Muziek vermijden</td><td class="wrap">Luistert mee en gooit momenten met muziek eruit. Duurt iets langer.</td><td class="wrap">Aan als je wilt posten</td></tr>
+    </table>
+  </div></div>
+
+  <div class="step"><div class="n">3</div><div>
+    <h3>Klik op “Kies momenten”</h3>
+    <p>De app gaat aan het werk. Bovenaan zie je wat hij aan het doen is. Bij een aflevering met ondertitels duurt dit meestal 10 tot 60 seconden. Zonder ondertitels moet hij eerst zelf luisteren: dan ongeveer 5 minuten per uur video.</p>
+    <figure><img src="img/2-bezig.jpg" alt=""><figcaption>De app is bezig. Klik op “Wachtrij leegmaken” als je wilt stoppen.</figcaption></figure>
+  </div></div>
+</section>
+
+<section>
+  <div class="step"><div class="n">4</div><div>
+    <h3>Bekijk de momenten</h3>
+    <p>Rechts verschijnt een lijst met momenten, het beste bovenaan. Links speelt de video al af bij het eerste moment.</p>
+    <ul>
+      <li><b>Titel en tijd</b>: waar het over gaat en waar het in de video zit (bijv. 3:27 – 4:43).</li>
+      <li><b>Score</b>: hoe zeker de app is. Hoger is beter, maar kijk altijd zelf.</li>
+      <li><b>Tekst</b>: klik hierop om te lezen wat er precies gezegd wordt.</li>
+      <li>Met <b>Vorige / Opnieuw / Volgende</b> onder de speler spring je tussen de momenten. Zet <b>Reel-weergave 9:16</b> aan om te zien hoe het er verticaal uitziet.</li>
+    </ul>
+    <figure><img src="img/3-resultaten.jpg" alt=""><figcaption>Links de speler, rechts de tien beste momenten met titel, tijd en score.</figcaption></figure>
+  </div></div>
+
+  <div class="step"><div class="n">5</div><div>
+    <h3>Klik op “Maak reel” bij het moment dat je wilt</h3>
+    <p>De app knipt het stuk, maakt het verticaal en zet er ondertitels en een titel op. Dit duurt één tot drie minuten. Heb je deze reel al eens gemaakt, dan is hij direct klaar.</p>
+  </div></div>
+</section>
+
+<section>
+  <div class="step"><div class="n">6</div><div>
+    <h3>Bekijk de reel</h3>
+    <p>De reel verschijnt links met een speler. Kijk hem één keer helemaal af. Klopt de titel bovenin met wat er gezegd wordt? Staan de ondertitels goed?</p>
+    <p>Via de link <b>Download</b> sla je het bestand op. Hij staat ook altijd in de map <code>reels</code>.</p>
+    <figure class="half"><img src="img/4-reel.jpg" alt=""><figcaption>De klaar gemaakte reel: verticaal, de camera volgt de spreker, het woord dat gezegd wordt licht geel op.</figcaption></figure>
+  </div></div>
+</section>
+
+<section>
+  <h2><span class="nr">6</span>Posten en inplannen</h2>
+  <p class="lead">Onder de reel staat het blok <b>Posten</b>. De app heeft daar al teksten voor elk platform ingevuld.</p>
+  <figure><img src="img/5-posten.jpg" alt=""><figcaption>Het blok Posten: titel, beschrijving en tags voor YouTube, en aparte teksten voor TikTok en Instagram.</figcaption></figure>
+
+  <table>
+    <tr><th>Knop</th><th>Wat er gebeurt</th></tr>
+    <tr><td>Teksten opnieuw schrijven</td><td class="wrap">De app schrijft nieuwe teksten. Handig als je de eerste niet goed vindt.</td></tr>
+    <tr><td>Teksten opslaan</td><td class="wrap">Bewaart wat jij zelf hebt aangepast. Doe dit altijd na het typen.</td></tr>
+    <tr><td>Nu op YouTube zetten</td><td class="wrap">Zet de reel direct openbaar op je YouTube-kanaal.</td></tr>
+    <tr><td>Inplannen op YouTube</td><td class="wrap">Kies een datum en tijd. YouTube zet hem dan zelf online, ook als je Mac uit staat.</td></tr>
+    <tr><td>Exporteer voor TikTok en Reels</td><td class="wrap">Maakt een map met de video en de teksten. Die zet je zelf op je telefoon en post je via de app van TikTok of Instagram.</td></tr>
+    <tr><td>Een hele dag inplannen</td><td class="wrap">Verdeelt meerdere reels over één dag (standaard 9:00, 12:00, 15:00, 18:00 en 21:00).</td></tr>
+  </table>
+  <div class="box info"><b class="t">Waarom niet direct naar TikTok en Instagram?</b><p>TikTok en Instagram laten gewone accounts niet automatisch uploaden. Daarom maakt de app een map die je zelf post. YouTube staat maximaal ongeveer 6 uploads per dag toe via de app.</p></div>
+</section>
+
+<section>
+  <h2><span class="nr">7</span>Checklist voordat je post</h2>
+  <p class="lead">De app is snel, maar niet perfect. Bij een test van 54 titels was ongeveer één op de vier misleidend. Loop daarom deze lijst af. Het kost een minuut.</p>
+  <ul class="check">
+    <li><b>Klopt de titel?</b> Zegt de persoon in de video echt wat de titel belooft? Pas hem aan als hij overdrijft. Let vooral op woorden als “the one”, “never” of “always”.</li>
+    <li><b>Is het geen muziek?</b> Soms kiest de app een intro of een stuk met muziek. Zet <b>Muziek vermijden</b> aan voor je gaat posten, en luister zelf even mee.</li>
+    <li><b>Noem de podcast.</b> Zet de naam van de podcast en de link naar de aflevering in de beschrijving. Het is hun werk.</li>
+    <li><b>Gevoelig onderwerp?</b> Gaat het over iets als zelfmoord, ziekte of geweld? Kijk extra goed of de titel het onderwerp niet sensationeler maakt dan het is. Twijfel je, post het dan niet.</li>
+    <li><b>Ruzie-titels?</b> Titels die mensen tegen elkaar opzetten krijgen veel klikken, maar zijn vaak niet eerlijk tegenover de spreker. Kies liever een titel die vertelt wat er gezegd wordt.</li>
+    <li><b>Teksten opgeslagen?</b> Klik op <b>Teksten opslaan</b> na je aanpassingen, anders post je de oude tekst.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="nr">8</span>Als iets niet werkt</h2>
+  <table>
+    <tr><th>Wat je ziet</th><th>Wat je doet</th></tr>
+    <tr><td class="wrap">De pagina localhost:8000 laadt niet</td><td class="wrap">De app draait niet. Start hem opnieuw in Terminal (hoofdstuk 4) en laat dat venster open.</td></tr>
+    <tr><td class="wrap">“Video niet gevonden”</td><td class="wrap">De link klopt niet, of de video is privé, verwijderd of heeft een leeftijdsgrens. Kopieer de link opnieuw van YouTube.</td></tr>
+    <tr><td class="wrap">Het duurt heel lang</td><td class="wrap">De video heeft geen ondertitels, dus de app luistert zelf. Reken op 5 minuten per uur video. Je kunt intussen iets anders doen.</td></tr>
+    <tr><td class="wrap">“Geen gesproken tekst gevonden”</td><td class="wrap">Het is geen podcast met praten (bijvoorbeeld alleen muziek). Kies een andere video.</td></tr>
+    <tr><td class="wrap">“heatmap niet beschikbaar”</td><td class="wrap">Geen probleem. YouTube laat niet bij elke video zien welke stukken vaak opnieuw bekeken worden. De app werkt dan alleen op de tekst.</td></tr>
+    <tr><td class="wrap">Ondertitels ophalen lukt niet meer</td><td class="wrap">YouTube blokkeert tijdelijk als je heel veel video's achter elkaar doet. Wacht een paar uur, of laat de app zelf luisteren (gaat vanzelf).</td></tr>
+    <tr><td class="wrap">Ik wil stoppen</td><td class="wrap">Klik op <b>Wachtrij leegmaken</b>. Om de app helemaal te sluiten: ga naar Terminal en druk op <b>Ctrl + C</b>.</td></tr>
+  </table>
+  <div class="footer-note">Vragen of iets kapot? Laat het de maker weten, met een screenshot van wat je ziet. Technische uitleg over hoe de app van binnen werkt staat in de <b>Technische handleiding</b>.</div>
+</section>
+
+</body></html>
